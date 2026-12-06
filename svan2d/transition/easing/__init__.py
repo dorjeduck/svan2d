@@ -9,11 +9,13 @@ Available functions:
 - linear, step, none: Basic functions
 - in_*, out_*, in_out_*: Directional variants for each curve type
 - Curve types: quad, cubic, quart, quint, sine, expo, circ, back, elastic, bounce
+- cubic_bezier: Create an easing from a cubic Bézier curve, as CSS's cubic-bezier()
 - easing2D: Create 2D easing with independent x/y control
 """
 
 from collections.abc import Callable
 
+from .cubic_bezier import cubic_bezier
 from .in_back import in_back
 from .in_bounce import in_bounce
 from .in_circ import in_circ
@@ -116,5 +118,6 @@ __all__ = [
     "in_bounce",
     "out_bounce",
     "in_out_bounce",
+    "cubic_bezier",
     "easing2D",
 ]

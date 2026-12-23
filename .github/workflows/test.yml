@@ -78,7 +78,7 @@ jobs:
 
     - name: Run slow/converter tests
       run: |
-        pytest tests -v -m "slow" --cov=svan2d --cov-report=term-missing || true
+        pytest tests -v -m "slow" --cov=svan2d --cov-report=term-missing
 
   lint:
     name: Linting and type checks
@@ -102,9 +102,9 @@ jobs:
 
     - name: Run ruff (linter)
       run: |
-        ruff check svan2d/ || true
+        ruff check svan2d/
 
-    - name: Run mypy (type checker)
+    - name: Run mypy (informational, never fails)
       run: |
         mypy svan2d/ --ignore-missing-imports || true
 
@@ -129,4 +129,4 @@ jobs:
 
     - name: Run benchmarks
       run: |
-        pytest tests/benchmark -v --benchmark-only || true
+        pytest tests/benchmark -v --benchmark-only

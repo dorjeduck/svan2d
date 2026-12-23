@@ -29,8 +29,6 @@ class VElementGroupState(State):
 
 
 class VElementGroup(BaseVElement, KeystateBuilder):
-    _HAS_FREEZE_CACHE = True
-
     """Element transform group with complete SVG transform capabilities.
 
     Uses chainable builder pattern for animation construction. All methods
@@ -91,12 +89,6 @@ class VElementGroup(BaseVElement, KeystateBuilder):
         # Cache last frame time for render_state (set by get_frame)
         self._last_frame_time: float = 0.0
 
-        # Frozen render: set when the group state and all child states are
-        # is_final, valid from that time (_frozen_from) on. Cleared by _replace.
-        self._frozen_render = None
-        self._frozen_state = None
-        self._frozen_from = None
-
         # Handle static state convenience parameter
         if state is not None:
             self._builder = self.keystate(state)._builder
@@ -121,9 +113,6 @@ class VElementGroup(BaseVElement, KeystateBuilder):
         new._builder = builder if builder is not None else self._builder
         new._compiled = None
         new._last_frame_time = 0.0
-        new._frozen_render = None
-        new._frozen_state = None
-        new._frozen_from = None
         return new
 
     def _replace_builder(self, new_builder: BuilderState) -> "VElementGroup":
@@ -195,9 +184,6 @@ class VElementGroup(BaseVElement, KeystateBuilder):
     ) -> dw.Group | None:
         """Render the element transform group at a specific animation time."""
         t = self._local_time(t)
-        if self._is_frozen_at(t):
-            return cast(dw.Group, self._frozen_render)
-
         group_state = self._timeline.state_at(t)
         if group_state is None:
             return None
@@ -211,14 +197,11 @@ class VElementGroup(BaseVElement, KeystateBuilder):
 
         For VElementGroup, the AND-rule applies: the returned state is_final
         only if the group's own interpolated state is final AND every child's
-        state at this frame is also final. This keeps the VScene-level freeze
-        gate consistent without having VScene reach into group internals.
+        state at this frame is also final. So a RenderSession can tell from the
+        state alone that a group has come to rest, whatever is in it.
         """
         t = self._local_time(t)
         self._last_frame_time = t  # Cache for render_state
-
-        if self._is_frozen_at(t):
-            return cast(VElementGroupState, self._frozen_state)
 
         state = self._timeline.state_at(t)
         if state is None:
@@ -243,8 +226,6 @@ class VElementGroup(BaseVElement, KeystateBuilder):
 
         Uses _last_frame_time (set by get_frame) to render children at the correct time.
         """
-        if self._is_frozen_at(self._last_frame_time):
-            return cast(dw.Group, self._frozen_render)
         if state is None:
             return None
         return self._render_group_state(state, self._last_frame_time, drawing)

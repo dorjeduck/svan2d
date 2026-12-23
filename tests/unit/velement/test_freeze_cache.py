@@ -1,9 +1,9 @@
-"""Tests for the auto-freeze cache (is_final State marker + _frozen_render).
+"""Tests for the is_final State marker and what a RenderSession makes of it.
 
 Real-world usage pattern: animate to a final state by some t<1.0, then add a
 hold keystate at t=1.0 with the same state, so the element persists for the
 rest of the scene. The interpolator detects the constant tail segment and
-stamps `is_final=True`; VScene caches the rendered element.
+stamps `is_final=True`; the render session keeps the rendered element.
 """
 
 from dataclasses import replace
@@ -15,7 +15,7 @@ from svan2d.primitive.renderer.circle import CircleRenderer
 from svan2d.primitive.state.circle import CircleState
 from svan2d.velement import VElement, VElementGroup
 from svan2d.velement.velement_group import VElementGroupState
-from svan2d.vscene.vscene import VScene
+from svan2d.vscene import RenderSession, VScene
 
 
 def _circle(at_pos: Point2D, color: Color = Color("red"), z: float = 0.0) -> CircleState:
@@ -80,29 +80,29 @@ class TestIsFinalAutoStamp:
         assert a == b
 
 
-class TestFrozenRenderInScene:
-    def test_frozen_render_set_after_constant_tail_frame(self):
+class TestSettledInScene:
+    def test_settled_after_constant_tail_frame(self):
         elem = _animated_then_held(Point2D(0, 0), Point2D(50, 0), anim_end=0.4)
         scene = VScene(width=100, height=100).add_element(elem)
+        session = RenderSession()
 
-        scene.to_drawing(frame_time=0.5)
-        assert elem._frozen_render is not None
-        assert elem._frozen_state is not None
-        assert elem._frozen_state.is_final is True
+        scene.to_drawing(frame_time=0.5, session=session)
+        first_settled = session._settled[elem]
+        assert first_settled.state.is_final is True
 
-        first_frozen = elem._frozen_render
-        scene.to_drawing(frame_time=0.9)
-        assert elem._frozen_render is first_frozen
+        scene.to_drawing(frame_time=0.9, session=session)
+        assert session._settled[elem] is first_settled
 
-    def test_frozen_render_not_set_during_animation(self):
+    def test_not_settled_during_animation(self):
         elem = _animated_then_held(Point2D(0, 0), Point2D(50, 0), anim_end=0.8)
         scene = VScene(width=100, height=100).add_element(elem)
-        scene.to_drawing(frame_time=0.4)
-        assert elem._frozen_render is None
+        session = RenderSession()
+        scene.to_drawing(frame_time=0.4, session=session)
+        assert elem not in session._settled
 
 
 class TestCacheUnsafeStaysLive:
-    def test_filter_blocks_freeze(self):
+    def test_filter_blocks_settling(self):
         final = replace(
             _circle(Point2D(50, 0)), filter=GaussianBlurFilter(std_deviation=2)
         )
@@ -114,8 +114,9 @@ class TestCacheUnsafeStaysLive:
             .keystate(final, at=1.0)
         )
         scene = VScene(width=100, height=100).add_element(elem)
-        scene.to_drawing(frame_time=0.6)
-        assert elem._frozen_render is None
+        session = RenderSession()
+        scene.to_drawing(frame_time=0.6, session=session)
+        assert elem not in session._settled
 
 
 class TestFrameFnManualFlag:
@@ -130,20 +131,20 @@ class TestFrameFnManualFlag:
 
         elem = VElement().renderer(CircleRenderer()).frame_fn(fn, base_state=base)
         scene = VScene(width=100, height=100).add_element(elem)
+        session = RenderSession()
 
-        scene.to_drawing(frame_time=0.3)
-        assert elem._frozen_render is None
+        scene.to_drawing(frame_time=0.3, session=session)
+        assert elem not in session._settled
 
-        scene.to_drawing(frame_time=0.6)
-        assert elem._frozen_render is not None
-        first_frozen = elem._frozen_render
+        scene.to_drawing(frame_time=0.6, session=session)
+        first_settled = session._settled[elem]
 
-        scene.to_drawing(frame_time=0.9)
-        assert elem._frozen_render is first_frozen
+        scene.to_drawing(frame_time=0.9, session=session)
+        assert session._settled[elem] is first_settled
 
 
 class TestVElementGroupAndRule:
-    def test_group_freezes_only_when_all_children_final(self):
+    def test_group_settles_only_when_all_children_final(self):
         early = _animated_then_held(Point2D(0, 0), Point2D(10, 0), anim_end=0.2)
         late = _animated_then_held(Point2D(0, 30), Point2D(10, 30), anim_end=0.7)
         gs = VElementGroupState(pos=Point2D(0, 0))
@@ -154,11 +155,12 @@ class TestVElementGroupAndRule:
             .keystate(gs, at=1.0)
         )
         scene = VScene(width=200, height=200).add_element(group)
+        session = RenderSession()
 
-        # Past early child but before late child — group must NOT freeze
-        scene.to_drawing(frame_time=0.4)
-        assert group._frozen_render is None
+        # Past early child but before late child — group must NOT settle
+        scene.to_drawing(frame_time=0.4, session=session)
+        assert group not in session._settled
 
-        # Past every child — group freezes
-        scene.to_drawing(frame_time=0.8)
-        assert group._frozen_render is not None
+        # Past every child — group settles
+        scene.to_drawing(frame_time=0.8, session=session)
+        assert group in session._settled

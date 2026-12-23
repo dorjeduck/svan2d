@@ -17,6 +17,7 @@ from svan2d.transition.easing import linear
 
 if TYPE_CHECKING:
     from svan2d.vscene import VScene
+    from svan2d.vscene.render_session import RenderSession
 
 
 @dataclass(frozen=True)
@@ -30,12 +31,14 @@ class RenderContext:
         height: Scene height in pixels
         render_scale: Scale factor for rendering (default 1.0)
         origin: Coordinate origin mode ("center" or "top-left")
+        session: Render session of the run, to be given to a scene's to_drawing
     """
 
     width: float
     height: float
     render_scale: float = 1.0
     origin: Origin = Origin.CENTER
+    session: RenderSession | None = None
 
 
 class SceneTransition(ABC):
@@ -141,6 +144,7 @@ class SceneTransition(ABC):
             render_scale=ctx.render_scale,
             width=ctx.width * ctx.render_scale,
             height=ctx.height * ctx.render_scale,
+            session=ctx.session,
         )
         for child in scene_drawing.elements:
             target.append(child)

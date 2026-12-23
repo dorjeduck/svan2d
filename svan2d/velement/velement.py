@@ -46,10 +46,6 @@ class VElement(BaseVElement, KeystateBuilder):
         element = VElement().keystates([s1, s2, s3])
     """
 
-    # Class-level marker checked by VScene to gate the frozen-render fast path
-    # without colliding with MagicMock's auto-attribute behavior in tests.
-    _HAS_FREEZE_CACHE = True
-
     __slots__ = (
         "_renderer",
         "_skia_renderer",
@@ -60,11 +56,6 @@ class VElement(BaseVElement, KeystateBuilder):
         "_compiled",
         "_cache_frame_time",
         "_cache_state",
-        "_cache_rendered_state",
-        "_cache_rendered",
-        "_frozen_render",
-        "_frozen_state",
-        "_frozen_from",
         "_element_easing",
     )
 
@@ -100,19 +91,10 @@ class VElement(BaseVElement, KeystateBuilder):
         )
         self._compiled: Timeline | None = None
 
-        # Per-frame caches. Hit when the same frame_time is requested twice
-        # (e.g. get_frame + render_state in the same VScene pass) or when a
-        # static element's state is identical to the previous frame.
+        # Per-frame cache. Hit when the same frame_time is requested twice
+        # (e.g. by a group for is_final, z_index and rendering).
         self._cache_frame_time: float | None = None
         self._cache_state: State | None = None
-        self._cache_rendered_state: State | None = None
-        self._cache_rendered: dw.DrawingElement | None = None
-
-        # Frozen render: set once an element produces a state with is_final=True,
-        # valid from that time (_frozen_from) on. Cleared by _replace.
-        self._frozen_render = None
-        self._frozen_state = None
-        self._frozen_from = None
 
         # Remaps the animation time before the element is evaluated; see
         # element_easing().
@@ -148,11 +130,6 @@ class VElement(BaseVElement, KeystateBuilder):
         new._compiled = None
         new._cache_frame_time = None
         new._cache_state = None
-        new._cache_rendered_state = None
-        new._cache_rendered = None
-        new._frozen_render = None
-        new._frozen_state = None
-        new._frozen_from = None
         new._element_easing = (
             self._element_easing if element_easing is _UNSET else element_easing
         )
@@ -232,9 +209,6 @@ class VElement(BaseVElement, KeystateBuilder):
     ) -> dw.DrawingElement | None:
         """Render the element at a specific animation time."""
         t = self._local_time(t)
-        if self._is_frozen_at(t):
-            return self._frozen_render
-
         interpolated_state = self._timeline.state_at(t)
         if interpolated_state is None:
             return None
@@ -263,35 +237,12 @@ class VElement(BaseVElement, KeystateBuilder):
     def render_state(
         self, state: State, drawing: dw.Drawing | None = None
     ) -> dw.DrawingElement | None:
-        """Render a pre-computed state directly (avoids re-interpolation).
-
-        Cross-frame cache: if *state* is the same instance as the previously
-        rendered state, or compares equal, the cached rendered element is
-        returned. Only an element that added no defs to its drawing is kept:
-        one that did (clip, mask, filter, shape with holes) refers to them by
-        ID, and another drawing doesn't have them.
-        """
+        """Render a pre-computed state directly (avoids re-interpolation)."""
         if state is None:
             return None
 
-        cached_prev = self._cache_rendered_state
-        cached_rendered = self._cache_rendered
-        if cached_rendered is not None and cached_prev is not None:
-            if state is cached_prev or state == cached_prev:
-                return cached_rendered
-
         renderer = self._renderer or get_renderer_instance_for_state(state)
-        num_defs = len(drawing.other_defs) if drawing is not None else 0
-        rendered = renderer.render(state, drawing=drawing)
-
-        if drawing is not None and len(drawing.other_defs) == num_defs:
-            self._cache_rendered_state = state
-            self._cache_rendered = rendered
-        else:
-            self._cache_rendered_state = None
-            self._cache_rendered = None
-
-        return rendered
+        return renderer.render(state, drawing=drawing)
 
     def is_animatable(self) -> bool:
         """Check if this element can be animated."""

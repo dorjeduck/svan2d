@@ -2,6 +2,7 @@
 
 
 from svan2d.config import ConfigKey, get_config
+from svan2d.vscene.render_session import RenderSession
 from svan2d.vscene.vscene import VScene
 
 from .color_schemes import get_color_scheme
@@ -136,8 +137,9 @@ class PreviewRenderer:
         # Build HTML
         html_parts = ['<div style="display: flex; flex-wrap: wrap; gap: 10px;">']
 
+        session = RenderSession()
         for i, t in enumerate(times):
-            svg = self.vscene.to_svg(frame_time=t, log=False)
+            svg = self.vscene.to_svg(frame_time=t, log=False, session=session)
 
             # Apply scale by wrapping in a scaled container
             html_parts.append(
@@ -379,9 +381,10 @@ class PreviewRenderer:
         ]
 
         # Add all frames (hidden by default)
+        session = RenderSession()
         for i, t in enumerate(times):
             active = "active" if i == 0 else ""
-            svg = self.vscene.to_svg(frame_time=t, log=False)
+            svg = self.vscene.to_svg(frame_time=t, log=False, session=session)
             html_parts.append(
                 f"""
                 <div class="preview-frame-{preview_id} {active}" id="frame-{preview_id}-{i}" data-time="{t:.2f}">

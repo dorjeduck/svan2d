@@ -15,6 +15,7 @@ from svan2d.core.color import Color
 from svan2d.core.enums import Origin
 
 if TYPE_CHECKING:
+    from svan2d.vscene.render_session import RenderSession
     from svan2d.vscene.vscene import VScene
     from svan2d.vscene.vscene_sequence import VSceneSequence
 
@@ -181,6 +182,7 @@ class VSceneComposite:
         render_scale: float = 1.0,
         width: float | None = None,
         height: float | None = None,
+        session: RenderSession | None = None,
     ) -> dw.Drawing:
         """Render the composite at a specific time point.
 
@@ -189,6 +191,7 @@ class VSceneComposite:
             render_scale: Scale factor for rendering. Applied when width/height not provided.
             width: Override output width. Defaults to total_width * render_scale.
             height: Override output height. Defaults to total_height * render_scale.
+            session: Render session of the run, as for VScene.to_drawing.
 
         Raises:
             ValueError: If frame_time is outside [0.0, 1.0]
@@ -239,7 +242,9 @@ class VSceneComposite:
         overlap = 1 * render_scale
 
         for i, (scene, scale) in enumerate(zip(self._scenes, self._scales)):
-            child_drawing = scene.to_drawing(frame_time=frame_time, render_scale=1.0)
+            child_drawing = scene.to_drawing(
+                frame_time=frame_time, render_scale=1.0, session=session
+            )
 
             # Combined scale: child scale * render_scale
             total_scale = scale * render_scale
@@ -305,6 +310,7 @@ class VSceneComposite:
         height: float | None = None,
         filename: str | None = None,
         log: bool = True,
+        session: RenderSession | None = None,
     ) -> str:
         """Render the composite to SVG at a specific time point.
 
@@ -315,9 +321,14 @@ class VSceneComposite:
             height: Override output height.
             filename: Optional filename to save SVG to.
             log: Whether to log the save operation.
+            session: Render session of the run, as for VScene.to_drawing.
         """
         drawing = self.to_drawing(
-            frame_time=frame_time, render_scale=render_scale, width=width, height=height
+            frame_time=frame_time,
+            render_scale=render_scale,
+            width=width,
+            height=height,
+            session=session,
         )
         svg_string: str = drawing.as_svg()  # type: ignore[assignment]
 

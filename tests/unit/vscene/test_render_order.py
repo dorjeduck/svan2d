@@ -1,5 +1,5 @@
 """A frame depends on the scene and the time only, never on the frames rendered
-before it, and carries every def it refers to."""
+before it, not even in the same session, and carries every def it refers to."""
 
 import random
 import re
@@ -17,9 +17,10 @@ from svan2d.primitive.state.ring import RingState
 from svan2d.primitive.state.square import SquareState
 from svan2d.primitive.state.star import StarState
 from svan2d.primitive.state.state_collection import StateCollectionState
+from svan2d.transition.scene import Fade
 from svan2d.velement import VElement, VElementGroup
 from svan2d.velement.velement_group import VElementGroupState
-from svan2d.vscene.vscene import VScene
+from svan2d.vscene import RenderSession, VScene, VSceneComposite, VSceneSequence
 
 TIMES = [i / 20 for i in range(21)]
 
@@ -107,6 +108,23 @@ SCENES = {
         .keystate(VElementGroupState(), at=1.0)
         .clip(VElement().keystate(START, at=0.0).keystate(END, at=1.0))
     ),
+    # Scenes in scenes, with the same elements at different times of their own
+    "sequence": lambda: (
+        lambda scene: VSceneSequence()
+        .scene(scene, duration=1)
+        .transition(Fade(duration=0.4, overlapping=True))
+        .scene(scene, duration=1)
+    )(_scene(_held())),
+    "composite": lambda: (
+        lambda element: VSceneComposite(
+            [_scene(element), _scene(element, reverse=True)]
+        )
+    )(_held()),
+    "pause_overlay": lambda: (
+        lambda element: _scene(element).add_pause(
+            at=0.5, fraction=0.5, overlay=element
+        )
+    )(_held()),
 }
 
 _SHUFFLED = random.Random(1).sample(TIMES, len(TIMES))
@@ -118,32 +136,41 @@ ORDERS = {
 }
 
 
-def _svg(scene, t):
-    """The frame's SVG, its random def ids replaced by their order of appearance."""
+def _svg(scene, t, session=None):
+    """The frame's SVG, its random def ids replaced by their order of appearance
+    and every element written out where it is shown."""
     names: dict[str, str] = {}
-    return re.sub(
+    svg = re.sub(
         r"\b(?:hole-mask|clip|mask|filter|gradient|pattern)-[0-9a-f]{7,8}\b",
         lambda m: names.setdefault(m.group(), f"id{len(names)}"),
-        scene.to_svg(frame_time=t, log=False),
+        scene.to_svg(frame_time=t, log=False, session=session),
     )
+    # drawsvg writes an object that is in the picture twice once, with an id, and
+    # refers to it the second time
+    twice = {id_: tag for tag, id_ in re.findall(r'(<[^<>]*) id="(d\d+)" />', svg)}
+    for id_, tag in twice.items():
+        svg = svg.replace(f'<use xlink:href="#{id_}" />', f"{tag} />")
+    return re.sub(r' id="d\d+"', "", svg)
 
 
 @pytest.mark.parametrize("order", ORDERS)
 @pytest.mark.parametrize("name", SCENES)
 def test_frame_does_not_depend_on_earlier_frames(name, order):
     build = SCENES[name]
-    scene = build()
+    scene, session = build(), RenderSession()
     for t in ORDERS[order]:
         # A scene that has rendered nothing yet shows what the frame should be
-        assert _svg(scene, t) == _svg(build(), t), f"t={t}"
+        expected = _svg(build(), t)
+        assert _svg(scene, t, session) == expected, f"t={t}"
+        assert _svg(scene, t) == expected, f"t={t}, without a session"
 
 
-def test_group_children_follow_the_asked_time_after_a_freeze():
-    scene = SCENES["group"]()
+def test_group_children_follow_the_asked_time_after_it_settled():
+    scene, session = SCENES["group"](), RenderSession()
     group = scene.elements[0]
     assert isinstance(group, VElementGroup)
     for t in (0.8, 0.1, 0.9):
-        scene.to_drawing(frame_time=t)
+        scene.to_drawing(frame_time=t, session=session)
     assert group.get_frame(0.1) == SCENES["group"]().elements[0].get_frame(0.1)
     group.get_frame(0.7)
     assert group._last_frame_time == 0.7
@@ -173,8 +200,9 @@ DEF_ELEMENTS = {
 @pytest.mark.parametrize("name", DEF_ELEMENTS)
 def test_every_frame_has_the_defs_it_refers_to(name):
     scene = _scene(DEF_ELEMENTS[name]())
+    session = RenderSession()
     for t in TIMES:
-        svg = scene.to_svg(frame_time=t, log=False)
+        svg = scene.to_svg(frame_time=t, log=False, session=session)
         used = set(re.findall(r"url\(#([^)]+)\)", svg))
         defined = set(re.findall(r'\bid="([^"]+)"', svg))
         assert used <= defined, f"t={t}"

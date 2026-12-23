@@ -17,6 +17,7 @@ from svan2d.transition.scene.base import RenderContext, SceneTransition
 
 if TYPE_CHECKING:
     from svan2d.vscene import VScene
+    from svan2d.vscene.render_session import RenderSession
 
 logger = get_logger()
 
@@ -384,6 +385,7 @@ class VSceneSequence:
         render_scale: float = 1.0,
         width: float | None = None,
         height: float | None = None,
+        session: RenderSession | None = None,
     ) -> dw.Drawing:
         """Render the sequence at a specific time point.
 
@@ -393,6 +395,7 @@ class VSceneSequence:
             width: Output width in pixels, as for VScene.to_drawing: the
                 scenes and transitions fill it (default: width * render_scale)
             height: Output height in pixels, likewise
+            session: Render session of the run, as for VScene.to_drawing
 
         Returns:
             A drawsvg Drawing
@@ -413,6 +416,7 @@ class VSceneSequence:
                 height=hh / render_scale,
                 render_scale=render_scale,
                 origin=self.origin,
+                session=session,
             )
             return frame.transition.composite(
                 scene_out=frame.scene_out,
@@ -429,6 +433,7 @@ class VSceneSequence:
             render_scale=render_scale,
             width=width,
             height=height,
+            session=session,
         )
 
     def _frame_at(self, frame_time: float) -> _Frame:
@@ -512,6 +517,7 @@ class VSceneSequence:
         height: float | None = None,
         filename: str | None = None,
         log: bool = True,
+        session: RenderSession | None = None,
     ) -> str:
         """Render the sequence to SVG at a specific time point.
 
@@ -523,12 +529,17 @@ class VSceneSequence:
             height: Output height in pixels, likewise
             filename: Optional filename to save SVG to
             log: Whether to log the save operation
+            session: Render session of the run, as for VScene.to_drawing
 
         Returns:
             SVG string
         """
         drawing = self.to_drawing(
-            frame_time=frame_time, render_scale=render_scale, width=width, height=height
+            frame_time=frame_time,
+            render_scale=render_scale,
+            width=width,
+            height=height,
+            session=session,
         )
         svg_string: str = drawing.as_svg()  # type: ignore[assignment]
 

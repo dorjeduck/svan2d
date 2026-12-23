@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from svan2d.core.logger import get_logger
 
 if TYPE_CHECKING:
+    from svan2d.vscene.render_session import RenderSession
     from svan2d.vscene.vscene import VScene
 
 logger = get_logger()
@@ -15,6 +17,13 @@ logger = get_logger()
 
 class SVGConverter(ABC):
     """Abstract base class for converting SVG files to other formats like PNG and PDF."""
+
+    @cached_property
+    def _session(self) -> RenderSession:
+        """One render session for every frame this converter makes an SVG of."""
+        from svan2d.vscene.render_session import RenderSession
+
+        return RenderSession()
 
     def convert(
         self,
@@ -382,4 +391,5 @@ class SVGConverter(ABC):
             height=height,
             filename=filename,
             log=log,
+            session=self._session,
         )

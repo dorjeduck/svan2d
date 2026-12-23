@@ -16,6 +16,7 @@ from pathlib import Path
 from svan2d.converter.converter_type import ConverterType
 from svan2d.core.logger import get_logger
 from svan2d.core.mutable_point2d import reset_point_pool
+from svan2d.vscene.render_session import RenderSession
 
 logger = get_logger()
 
@@ -330,10 +331,11 @@ class VSceneExporter:
         Yields:
             (frame_num, frame_time, svg_content) for each frame.
         """
+        session = RenderSession()
         for output_num, t in self._step_frames(
             total_frames, progress_callback, time_range
         ):
-            kwargs: dict = {"frame_time": t, "log": False}
+            kwargs: dict = {"frame_time": t, "log": False, "session": session}
             if render_scale is not None:
                 kwargs["render_scale"] = render_scale
             if width is not None:
@@ -835,8 +837,9 @@ class VSceneExporter:
 
         # Generate all SVG frames
         frames_html = []
+        session = RenderSession()
         for i, t in enumerate(times):
-            svg = self.scene.to_svg(frame_time=t, log=False)
+            svg = self.scene.to_svg(frame_time=t, log=False, session=session)
             active = "active" if i == 0 else ""
             frames_html.append(
                 f"""
@@ -966,6 +969,7 @@ class VSceneExporter:
             format == "png" and not cleanup_svg_after_png_conversion
         )
 
+        session = RenderSession()
         for frame_num, t in self._step_frames(
             total_frames, progress_callback, time_range
         ):
@@ -973,7 +977,8 @@ class VSceneExporter:
 
             if write_svg:
                 (frames_dir / f"{filename}.svg").write_text(
-                    self.scene.to_svg(frame_time=t, log=False), encoding="utf-8"
+                    self.scene.to_svg(frame_time=t, log=False, session=session),
+                    encoding="utf-8",
                 )
 
             if format == "png":

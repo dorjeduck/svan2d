@@ -34,6 +34,7 @@ ScaleFunc: TypeAlias = Callable[[float], float]  # t -> scale
 OffsetFunc: TypeAlias = Callable[[float], Point2D]  # t -> Point2D
 RotationFunc: TypeAlias = Callable[[float], float]  # t -> degrees
 from svan2d.vscene.camera_state import CameraState
+from svan2d.vscene.render_session import RenderSession
 
 if TYPE_CHECKING:
     from svan2d.primitive.state.base import State
@@ -643,6 +644,7 @@ class VScene:
         render_scale: float = 1.0,
         width: float | None = None,
         height: float | None = None,
+        session: RenderSession | None = None,
     ) -> dw.Drawing:
         """Render the scene as a drawsvg Drawing object at specified time.
 
@@ -651,6 +653,8 @@ class VScene:
             render_scale: Additional scale factor for rendering (multiplies scene scale)
             width: Optional width override (in pixels)
             height: Optional height override (in pixels)
+            session: Give the same one for every frame of a run to save time: what
+                has come to rest is then drawn once
 
         Returns:
             dw.Drawing object
@@ -714,20 +718,15 @@ class VScene:
         transform = camera_mod.build_camera_transform(camera_state, 1.0, vp_w, vp_h)
         group = dw.Group(transform=transform) if transform else dw.Group()
 
-        # Pre-compute interpolated states once for all elements.
-        # Elements frozen at this time skip get_frame entirely — their state is
-        # by contract identical to the frame the freeze was captured.
+        # A frame without a session stands alone
+        if session is None:
+            session = RenderSession()
+
+        # Pre-compute interpolated states once for all elements
         element_states = []
         for element in self.elements:
-            supports_freeze = getattr(type(element), "_HAS_FREEZE_CACHE", False)
-            if supports_freeze and element._is_frozen_at(
-                element._local_time(frame_time)
-            ):
-                element_states.append((element, element._frozen_state))
-                continue
-
             if hasattr(element, "get_frame"):
-                state = element.get_frame(frame_time)
+                state = session.state_at(element, frame_time)
                 element_states.append((element, state))
             else:
                 element_states.append((element, None))
@@ -741,25 +740,11 @@ class VScene:
 
         # Render elements using cached states
         for element, state in sorted_element_states:
-            supports_freeze = getattr(type(element), "_HAS_FREEZE_CACHE", False)
-            local_t = element._local_time(frame_time) if supports_freeze else frame_time
-            if supports_freeze and element._is_frozen_at(local_t):
-                group.append(element._frozen_render)
-                continue
-
             if state is not None:
-                num_defs = len(drawing.other_defs)
-                rendered = element.render_state(state, drawing=drawing)
+                rendered = session.render(element, state, frame_time, drawing)
 
                 if rendered is not None:
                     group.append(rendered)
-                    # A render that added defs belongs to this drawing alone
-                    if (
-                        supports_freeze
-                        and getattr(state, "is_final", False)
-                        and len(drawing.other_defs) == num_defs
-                    ):
-                        element._freeze(state, rendered, local_t)
 
         # Apply scene-level clipping/masking
         if self.clip_state is not None or self.mask_state is not None:
@@ -789,7 +774,12 @@ class VScene:
                     continue
                 local_t = local_pause_t(raw_t, window)
                 overlay_group = self._render_pause_overlay(
-                    descriptor.overlay, local_t, opacity, drawing, render_scale
+                    descriptor.overlay,
+                    local_t,
+                    opacity,
+                    drawing,
+                    render_scale,
+                    session,
                 )
                 if overlay_group is not None:
                     drawing.append(overlay_group)
@@ -803,6 +793,7 @@ class VScene:
         opacity: float,
         drawing: dw.Drawing,
         render_scale: float,
+        session: RenderSession,
     ) -> dw.Group | None:
         """Render a pause overlay into a Group with the given opacity.
 
@@ -815,7 +806,7 @@ class VScene:
         """
         if hasattr(overlay, "to_drawing"):
             child_drawing = overlay.to_drawing(  # type: ignore[union-attr]
-                frame_time=local_t, render_scale=render_scale
+                frame_time=local_t, render_scale=render_scale, session=session
             )
             wrapper = dw.Group(opacity=opacity)
             for elem in child_drawing.elements:
@@ -826,10 +817,10 @@ class VScene:
             return wrapper
 
         if hasattr(overlay, "get_frame") and hasattr(overlay, "render_state"):
-            state = overlay.get_frame(local_t)
+            state = session.state_at(overlay, local_t)
             if state is None:
                 return None
-            rendered = overlay.render_state(state, drawing=drawing)
+            rendered = session.render(overlay, state, local_t, drawing)
             if rendered is None:
                 return None
             if render_scale != 1.0:
@@ -850,6 +841,7 @@ class VScene:
         height: float | None = None,
         filename: str | None = None,
         log: bool = True,
+        session: RenderSession | None = None,
     ) -> str:
         """Render the scene to SVG string at specified time.
 
@@ -860,6 +852,7 @@ class VScene:
             height: Optional height override (in pixels)
             filename: Optional filename to save SVG to
             log: Whether to log the save operation
+            session: Render session of the run, as for to_drawing
 
         Returns:
             SVG string
@@ -872,6 +865,7 @@ class VScene:
             render_scale=render_scale,
             width=width,
             height=height,
+            session=session,
         )
 
         svg_string: str = drawing.as_svg()  # type: ignore[assignment]

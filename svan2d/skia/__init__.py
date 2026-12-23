@@ -14,7 +14,9 @@ A state declares its default Skia renderer with @skia_renderer("module:Class")
 ON THE STATE CLASS (defined in svan2d.primitive.registry, alongside the drawsvg
 @renderer), the dotted path keeping skia off the import path until resolved.
 Custom state classes may override State.get_skia_renderer_class(); individual
-elements may pass skia_renderer=... to VElement.
+elements may pass skia_renderer=... to VElement. What has an SVG renderer of its
+own needs a Skia renderer of its own: one inherited from a parent class would
+draw something else, so check_scene reports it.
 """
 
 from svan2d.primitive.registry import get_skia_renderer_for_state, skia_renderer

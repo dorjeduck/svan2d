@@ -220,8 +220,11 @@ def _draw_elements(canvas, drawn: "list[Drawn]", time: float, ctx: SkiaContext) 
         if isinstance(element, VElementGroup):
             _draw_group(canvas, element, cast("VElementGroupState", state), time, ctx)
         else:
-            own: Any = element._skia_renderer if isinstance(element, VElement) else None
-            renderer = own or get_skia_renderer_for_state(state)
+            own: Any = None
+            svg_renderer = None
+            if isinstance(element, VElement):
+                own, svg_renderer = element._skia_renderer, element._renderer
+            renderer = own or get_skia_renderer_for_state(state, svg_renderer)
             renderer.draw(canvas, state, ctx)
 
 

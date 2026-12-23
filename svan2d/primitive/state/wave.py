@@ -4,13 +4,14 @@ import math
 from dataclasses import dataclass
 
 from svan2d.core.point2d import Point2D
-from svan2d.primitive.registry import renderer
+from svan2d.primitive.registry import renderer, skia_renderer
 from svan2d.primitive.renderer.wave import WaveRenderer
 from svan2d.primitive.state.base_vertex import VertexState
 from svan2d.primitive.state.line import line_endpoints_to_center_rotation_length
 from svan2d.primitive.vertex import VertexContours
 
 
+@skia_renderer("svan2d.primitive.renderer.skia.base_vertex:VertexSkiaRenderer")
 @renderer(WaveRenderer)
 @dataclass(frozen=True)
 class WaveState(VertexState):

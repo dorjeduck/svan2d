@@ -13,7 +13,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from svan2d.primitive.registry import get_skia_renderer_class_for_state
+from svan2d.primitive.registry import (
+    get_renderer_class_for_state,
+    get_skia_renderer_class_for_state,
+)
 from svan2d.skia.clipping import clip_states_of, mask_states_of
 from svan2d.skia.filters import supports_filter
 from svan2d.skia.gradients import supports_gradient
@@ -23,6 +26,7 @@ from svan2d.velement.velement_group import VElementGroup
 from svan2d.vscene.base_vscene import BaseVScene
 
 if TYPE_CHECKING:
+    from svan2d.primitive.renderer.base import Renderer
     from svan2d.primitive.state.base import State
     from svan2d.velement.base_velement import BaseVElement
     from svan2d.vscene.vscene import VScene
@@ -107,16 +111,23 @@ def _check_element(element: "BaseVElement", add) -> None:
     # carrying its variant) satisfies the renderer requirement on its own, the
     # way scene.py prefers element._skia_renderer over the registry.
     has_renderer = False
+    svg_renderer = None
     if isinstance(element, VElement):
         _check_attachments(element, add)
         has_renderer = element._skia_renderer is not None
+        svg_renderer = element._renderer
     for state in _element_states(element):
-        _check_state(state, add, has_renderer=has_renderer)
+        _check_state(state, add, has_renderer, svg_renderer)
 
 
-def _check_state(state: "State", add, has_renderer: bool = False) -> None:
-    if not has_renderer and get_skia_renderer_class_for_state(state) is None:
-        add(f"no Skia renderer for {type(state).__name__}")
+def _check_state(
+    state: "State",
+    add,
+    has_renderer: bool = False,
+    svg_renderer: "Renderer | None" = None,
+) -> None:
+    if not has_renderer:
+        _check_renderer(state, add, svg_renderer)
     _check_state_features(state, add)
     # StateCollectionState delegates to its children's own renderers, so their
     # features (gradient/clip/missing renderer) must be validated too.
@@ -124,6 +135,21 @@ def _check_state(state: "State", add, has_renderer: bool = False) -> None:
     if child_states:
         for child in child_states:
             _check_state(child, add)
+
+
+def _check_renderer(
+    state: "State", add, svg_renderer: "Renderer | None" = None, role: str = ""
+) -> None:
+    """Report a state without a Skia counterpart of the SVG renderer that draws it."""
+    if get_skia_renderer_class_for_state(state, svg_renderer) is not None:
+        return
+    svg_class = (
+        type(svg_renderer)
+        if svg_renderer is not None
+        else get_renderer_class_for_state(state)
+    )
+    drawn_by = f", which {svg_class.__name__} draws in SVG" if svg_class else ""
+    add(f"no Skia renderer for {type(state).__name__}{role}{drawn_by}")
 
 
 def _check_state_features(state: "State", add) -> None:
@@ -158,8 +184,7 @@ def _check_clips_and_masks(clips, masks, add) -> None:
     """A clip shape counts only as geometry, so it needs no more than a renderer;
     a mask shape is drawn as it is, so it must be fully supported."""
     for clip in clips:
-        if get_skia_renderer_class_for_state(clip) is None:
-            add(f"no Skia renderer for {type(clip).__name__} (clip shape)")
+        _check_renderer(clip, add, role=" (clip shape)")
     for mask in masks:
         _check_state(mask, add)
 

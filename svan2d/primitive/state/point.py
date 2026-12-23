@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from svan2d.core.point2d import Point2D
-from svan2d.primitive.registry import renderer
+from svan2d.primitive.registry import renderer, skia_renderer
 from svan2d.primitive.renderer.point import PointRenderer
 from svan2d.primitive.vertex.vertex_contours import VertexContours
 from svan2d.primitive.vertex.vertex_point import VertexPoint
@@ -11,6 +11,7 @@ from svan2d.primitive.vertex.vertex_point import VertexPoint
 from .base_vertex import VertexState
 
 
+@skia_renderer("svan2d.primitive.renderer.skia.base_vertex:VertexSkiaRenderer")
 @renderer(PointRenderer)
 @dataclass(frozen=True)
 class PointState(VertexState):

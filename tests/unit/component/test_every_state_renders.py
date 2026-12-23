@@ -10,8 +10,13 @@ from svan2d.vscene import VScene
 
 import svan2d.primitive.state  # noqa: F401  registers the states
 
-# Bases a subclass gives its paths, and a state that needs a font file
-NOT_ALONE = {"PathVariantsState", "PathAndTextVariantsState", "TextPathState"}
+# Bases a subclass gives its shape or paths, and a state that needs a font file
+NOT_ALONE = {
+    "VertexState",
+    "PathVariantsState",
+    "PathAndTextVariantsState",
+    "TextPathState",
+}
 
 
 def _states():

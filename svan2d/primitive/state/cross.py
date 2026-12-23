@@ -3,13 +3,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from svan2d.core.point2d import Point2D
-from svan2d.primitive.registry import renderer
+from svan2d.primitive.registry import renderer, skia_renderer
 from svan2d.primitive.renderer.cross import CrossRenderer
 from svan2d.primitive.vertex import VertexContours
 
 from .base_vertex import VertexState
 
 
+@skia_renderer("svan2d.primitive.renderer.skia.base_vertex:VertexSkiaRenderer")
 @renderer(CrossRenderer)
 @dataclass(frozen=True)
 class CrossState(VertexState):

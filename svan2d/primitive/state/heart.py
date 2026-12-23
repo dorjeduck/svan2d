@@ -4,12 +4,13 @@ import math
 from dataclasses import dataclass
 
 from svan2d.core.point2d import Point2D
-from svan2d.primitive.registry import renderer
+from svan2d.primitive.registry import renderer, skia_renderer
 from svan2d.primitive.renderer.heart import HeartRenderer
 from svan2d.primitive.state.base_vertex import VertexState
 from svan2d.primitive.vertex import VertexContours
 
 
+@skia_renderer("svan2d.primitive.renderer.skia.base_vertex:VertexSkiaRenderer")
 @renderer(HeartRenderer)
 @dataclass(frozen=True)
 class HeartState(VertexState):

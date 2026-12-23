@@ -8,6 +8,7 @@ from typing import Any
 
 from svan2d.core.color import Color
 from svan2d.core.point2d import Point2D
+from svan2d.primitive.registry import skia_renderer
 from svan2d.primitive.state.base_vertex import VertexState
 from svan2d.primitive.vertex import VertexContours, VertexLoop
 
@@ -16,6 +17,7 @@ from svan2d.primitive.vertex import VertexContours, VertexLoop
 # ============================================================================
 
 
+@skia_renderer("svan2d.primitive.renderer.skia.base_vertex:VertexSkiaRenderer")
 @dataclass(frozen=True)
 class PerforatedVertexState(VertexState):
     """Base class for all perforated shapes (shapes with holes)

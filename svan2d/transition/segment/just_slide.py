@@ -8,8 +8,6 @@ from svan2d.transition.segment.slide_effect import SlideEffect
 from svan2d.velement.keystate import KeyState, KeyStates
 from svan2d.velement.transition import TransitionConfig
 
-from . import linspace
-
 
 def just_slide(
     states: State | list[State],

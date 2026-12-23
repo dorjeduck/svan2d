@@ -7,8 +7,8 @@ from svan2d.primitive.state.base import State
 from svan2d.velement.keystate import KeyState
 from svan2d.velement.transition import TransitionConfig
 
-from . import linspace
 from .held import held
+from .linspace import linspace
 
 
 def fade_inout(

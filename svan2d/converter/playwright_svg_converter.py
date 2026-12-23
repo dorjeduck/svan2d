@@ -54,7 +54,7 @@ class PlaywrightSvgConverter(SVGConverter):
         width = round(inch_width * self.pdf_px_per_inch)
         height = round(inch_height * self.pdf_px_per_inch)
         page = self._page(
-            self._scaled_svg(scene, frame_time, width, height), width, height
+            self.scaled_svg(scene, frame_time, width, height), width, height
         )
         page.pdf(
             path=path,

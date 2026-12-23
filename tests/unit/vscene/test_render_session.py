@@ -161,6 +161,7 @@ class _SvgOnly(SVGConverter):
     """Goes through the SVG as every converter does, and writes no picture."""
 
     formats = frozenset({"png"})
+    parallel = True
 
     def _render(self, svg, path, format, width, height):
         open(path, "w").close()
@@ -181,11 +182,14 @@ class TestWhoStartsOne:
         assert renderer.count == 1
 
     def test_html(self, exporter, renderer):
-        exporter._generate_animation_html(times=SETTLED, play_interval_ms=100)
+        exporter.to_html("a", total_frames=11, interactive=False, time_range=(0.5, 1.0))
         assert renderer.count == 1
 
-    def test_generated_svg_frames(self, exporter, renderer):
-        frames = exporter._generate_svg_frames(11, None, time_range=(0.5, 1.0))
+    def test_parallel_frames(self, exporter, renderer, tmp_path):
+        frames = exporter.to_frames(
+            str(tmp_path / "f"), total_frames=11, format="png", time_range=(0.5, 1.0),
+            parallel_workers=2,
+        )
         assert len(list(frames)) == 6
         assert renderer.count == 1
 

@@ -55,7 +55,7 @@ class SVGConverter(Converter):
         quality: int | None,
     ) -> None:
         with self._conversion_errors():
-            svg = self._scaled_svg(scene, frame_time, width, height)
+            svg = self.scaled_svg(scene, frame_time, width, height)
             self._render(svg, path, format, width, height)
 
     def _write_pdf(
@@ -69,7 +69,7 @@ class SVGConverter(Converter):
         width = round(inch_width * self.pdf_px_per_inch)
         height = round(inch_height * self.pdf_px_per_inch)
         with self._conversion_errors():
-            svg = self._scaled_svg(scene, frame_time, width, height)
+            svg = self.scaled_svg(scene, frame_time, width, height)
             self._render(svg, path, "pdf", width, height)
 
     @contextmanager
@@ -81,7 +81,7 @@ class SVGConverter(Converter):
         except Exception as e:
             raise ConversionError(f"{type(self).__name__}: {e}") from e
 
-    def _scaled_svg(
+    def scaled_svg(
         self, scene: BaseVScene, frame_time: float, width: int, height: int
     ) -> str:
         """The frame's SVG, fitted into the size with its proportions kept."""

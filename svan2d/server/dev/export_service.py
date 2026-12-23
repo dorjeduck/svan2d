@@ -9,9 +9,11 @@ from pathlib import Path
 from svan2d.converter.converter_type import ConverterType
 from svan2d.core.logger import get_logger
 from svan2d.vscene import VScene
+from svan2d.vscene.export.frames import frame_files
+from svan2d.vscene.export.gif import encode_gif
+from svan2d.vscene.export.video import encode_video
 from svan2d.vscene.vscene_exporter import VSceneExporter
 
-from . import media_encoder
 from .export_job_manager import ExportJobManager, ExportStatus
 
 logger = get_logger()
@@ -317,7 +319,7 @@ class ExportService:
 
         loop = asyncio.get_running_loop()
         await loop.run_in_executor(
-            None, media_encoder.encode_mp4, frames_dir, output_path, fps
+            None, encode_video, frames_dir, output_path, fps
         )
 
         self.export_manager.update_job(
@@ -348,10 +350,9 @@ class ExportService:
         loop = asyncio.get_running_loop()
         await loop.run_in_executor(
             None,
-            media_encoder.encode_gif,
-            frames_dir,
+            encode_gif,
+            frame_files(frames_dir, total_frames),
             output_path,
-            total_frames,
             fps,
         )
 

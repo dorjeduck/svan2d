@@ -77,7 +77,7 @@ def test_a_failed_parallel_frame_stops_the_export(exporter, tmp_path):
                 str(tmp_path / "f"), total_frames=5, format="png", parallel_workers=2
             )
         )
-    assert not (tmp_path / "f" / "_temp_svg").exists()
+    assert not list((tmp_path / "f").glob("*svg*"))
 
 
 def test_parallel_frames_of_a_slice_all_come_back(exporter, tmp_path):

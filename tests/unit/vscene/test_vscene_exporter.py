@@ -97,16 +97,7 @@ class TestVSceneExporterValidation:
         ) as mock_init:
             mock_init.return_value = MagicMock()
             exporter = VSceneExporter(mock_scene, output_dir=temp_dir)
-            exporter._validate_video_params(60, 30, 5, "libx264")  # Should not raise
-
-    def test_validate_video_params_invalid_frames(self, mock_scene, temp_dir):
-        with patch(
-            "svan2d.vscene.vscene_exporter.VSceneExporter._init_converter"
-        ) as mock_init:
-            mock_init.return_value = MagicMock()
-            exporter = VSceneExporter(mock_scene, output_dir=temp_dir)
-            with pytest.raises(ValueError):
-                exporter._validate_video_params(0, 30, 5, "libx264")
+            exporter._validate_video_params(30, 5, "libx264")  # Should not raise
 
     def test_validate_video_params_invalid_framerate(self, mock_scene, temp_dir):
         with patch(
@@ -115,7 +106,7 @@ class TestVSceneExporterValidation:
             mock_init.return_value = MagicMock()
             exporter = VSceneExporter(mock_scene, output_dir=temp_dir)
             with pytest.raises(ValueError):
-                exporter._validate_video_params(60, 0, 5, "libx264")
+                exporter._validate_video_params(0, 5, "libx264")
 
     def test_validate_dimensions_valid(self, mock_scene, temp_dir):
         with patch(
@@ -138,25 +129,6 @@ class TestVSceneExporterValidation:
 @pytest.mark.unit
 class TestVSceneExporterHelpers:
     """Tests for helper methods."""
-
-    def test_calculate_frame_time_single_frame(self, mock_scene, temp_dir):
-        with patch(
-            "svan2d.vscene.vscene_exporter.VSceneExporter._init_converter"
-        ) as mock_init:
-            mock_init.return_value = MagicMock()
-            exporter = VSceneExporter(mock_scene, output_dir=temp_dir)
-            t = exporter._calculate_frame_time(0, 1)
-            assert t == 0.0
-
-    def test_calculate_frame_time_multi_frame(self, mock_scene, temp_dir):
-        with patch(
-            "svan2d.vscene.vscene_exporter.VSceneExporter._init_converter"
-        ) as mock_init:
-            mock_init.return_value = MagicMock()
-            exporter = VSceneExporter(mock_scene, output_dir=temp_dir)
-            assert exporter._calculate_frame_time(0, 10) == 0.0
-            assert exporter._calculate_frame_time(9, 10) == 1.0
-            assert exporter._calculate_frame_time(4, 9) == pytest.approx(0.5)
 
     def test_infer_formats_from_extension(self, mock_scene, temp_dir):
         with patch(
@@ -288,9 +260,10 @@ class TestVSceneExporterVideo:
         ) as mock_init:
             mock_init.return_value = MagicMock()
             exporter = VSceneExporter(mock_scene, output_dir=temp_dir)
-            exporter._check_ffmpeg_available = MagicMock(return_value=False)
 
-            with pytest.raises(RuntimeError) as exc_info:
+            with patch(
+                "svan2d.vscene.vscene_exporter.ffmpeg_available", return_value=False
+            ), pytest.raises(RuntimeError) as exc_info:
                 exporter.to_mp4("test", total_frames=10)
             assert "ffmpeg" in str(exc_info.value)
 

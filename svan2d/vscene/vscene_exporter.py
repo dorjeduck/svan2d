@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 import shutil
-import subprocess
 import tempfile
 import time
 import uuid
-from collections.abc import Callable, Generator
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from importlib import import_module
@@ -18,9 +17,23 @@ from svan2d.converter.converter_type import ConverterType
 from svan2d.converter.size import pixel_size
 from svan2d.converter.svg_converter import SVGConverter
 from svan2d.core.logger import get_logger
-from svan2d.core.mutable_point2d import reset_point_pool
 from svan2d.vscene.base_vscene import BaseVScene
-from svan2d.vscene.render_session import RenderSession
+from svan2d.vscene.export.frames import (
+    FRAME_PATTERN,
+    FrameRange,
+    ProgressCallback,
+    frame_files,
+    write_frames,
+    write_png_frames_in_parallel,
+)
+from svan2d.vscene.export.gif import encode_gif
+from svan2d.vscene.export.html import html_page, playing_html, without_page
+from svan2d.vscene.export.video import (
+    H264,
+    VideoStream,
+    encode_video,
+    ffmpeg_available,
+)
 
 logger = get_logger()
 
@@ -43,9 +56,9 @@ class VSceneExporter:
     """
 
     # Constants
-    DEFAULT_FRAME_PATTERN = "frame_{:04d}"
+    DEFAULT_FRAME_PATTERN = FRAME_PATTERN
     DEFAULT_FRAMERATE = 30
-    DEFAULT_CODEC = "libx264"
+    DEFAULT_CODEC = H264
     SUPPORTED_FORMATS = {"svg", "png", "pdf", "png_thumb", "webp", "jpg"}
     SUPPORTED_FRAME_FORMATS = {"svg", "png", "pdf"}
     SUPPORTED_VIDEO_CODECS = {"libx264", "libx265", "vp9"}
@@ -119,14 +132,16 @@ class VSceneExporter:
                 f"Unsupported formats -> :  {invalid}. Supported: {self.SUPPORTED_FORMATS}"
             )
 
-    def _validate_video_params(
-        self, total_frames: int, framerate: int, num_thumbnails: int, codec: str
-    ) -> None:
-        """Validate video export parameters"""
-        if total_frames < 1:
-            raise ValueError(f"total_frames must be >= 1, got {total_frames}")
+    @staticmethod
+    def _validate_framerate(framerate: int) -> None:
         if framerate < 1:
             raise ValueError(f"framerate must be >= 1, got {framerate}")
+
+    def _validate_video_params(
+        self, framerate: int, num_thumbnails: int, codec: str
+    ) -> None:
+        """Validate video export parameters"""
+        self._validate_framerate(framerate)
         if num_thumbnails < 0:
             raise ValueError(f"num_thumbnails must be >= 0, got {num_thumbnails}")
         if codec not in self.SUPPORTED_VIDEO_CODECS:
@@ -190,48 +205,6 @@ class VSceneExporter:
         """Get formats that require converter (non-SVG)"""
         return [fmt for fmt in formats if fmt != "svg"]
 
-    def _calculate_frame_time(
-        self,
-        frame_num: int,
-        total_frames: int,
-    ) -> float:
-        """Calculate normalized time for a frame number
-
-        Args:
-            frame_num: Current frame number (0-indexed)
-            total_frames: Total number of frames
-
-        Returns:
-            Time value between 0.0 and 1.0
-        """
-        return frame_num / (total_frames - 1) if total_frames > 1 else 0.0
-
-    def _frames_in_range(
-        self, total_frames: int, time_range: tuple[float, float]
-    ) -> list[int]:
-        """Which of a film's frames fall inside a slice of its timeline.
-
-        The frames keep the times they have in the whole film, so a slice
-        shows exactly what the finished film shows there and plays at the same
-        speed. Rendering a slice is a way of seeing part of a film sooner, not
-        a way of making a different one.
-        """
-        start, end = time_range
-        return [
-            frame_num
-            for frame_num in range(total_frames)
-            if start <= self._calculate_frame_time(frame_num, total_frames) <= end
-        ]
-
-    @staticmethod
-    def _validate_time_range(time_range: tuple[float, float]) -> None:
-        """Check a requested slice of the timeline is one the scene has"""
-        start, end = time_range
-        if not 0.0 <= start <= end <= 1.0:
-            raise ValueError(
-                f"time_range must be a rising pair inside 0..1, got {time_range}"
-            )
-
     def _infer_formats_from_extension(self, extension: str) -> list[str]:
         """Infer export formats from file extension"""
         ext = extension.lower().lstrip(".")
@@ -252,14 +225,6 @@ class VSceneExporter:
                 f"Use one of: {', '.join(f'.{fmt}' for fmt in self.SUPPORTED_FORMATS)}"
             )
 
-    def _log_progress(self, frame_num: int, total_frames: int, step: int = 10) -> None:
-        """Log frame generation progress"""
-        if frame_num % max(1, total_frames // step) == 0:
-            progress = (frame_num / total_frames) * 100
-            logger.info(
-                f"Frame generation progress: {progress:.0f}% ({frame_num}/{total_frames})"
-            )
-
     def _setup_frame_dir(
         self,
         base_name: str,
@@ -278,72 +243,6 @@ class VSceneExporter:
         frames_dir = self.output_dir / f"{base_name}_frames"
         frames_dir.mkdir(parents=True, exist_ok=True)
         return frames_dir, None
-
-    def _step_frames(
-        self,
-        total_frames: int,
-        progress_callback: Callable[[int, int], None] | None,
-        time_range: tuple[float, float],
-    ) -> Generator[tuple[int, float], None, None]:
-        """Step through the frames of a slice of the timeline.
-
-        Handles pool reset, time calculation, and progress tracking.
-
-        Yields:
-            (frame_num, frame_time) for each frame.
-        """
-        frames = self._frames_in_range(total_frames, time_range)
-        for output_num, frame_num in enumerate(frames):
-            reset_point_pool()
-            if progress_callback:
-                progress_callback(output_num, len(frames))
-            else:
-                self._log_progress(output_num, len(frames))
-            yield output_num, self._calculate_frame_time(frame_num, total_frames)
-
-    def _generate_svg_frames(
-        self,
-        total_frames: int,
-        progress_callback: Callable[[int, int], None] | None,
-        *,
-        time_range: tuple[float, float] = (0.0, 1.0),
-        render_scale: float | None = None,
-        width: float | None = None,
-        height: float | None = None,
-    ) -> Generator[tuple[int, float, str], None, None]:
-        """Generate SVG content for each frame.
-
-        Yields:
-            (frame_num, frame_time, svg_content) for each frame.
-        """
-        session = RenderSession()
-        for output_num, t in self._step_frames(
-            total_frames, progress_callback, time_range
-        ):
-            kwargs: dict = {"frame_time": t, "log": False, "session": session}
-            if render_scale is not None:
-                kwargs["render_scale"] = render_scale
-            if width is not None:
-                kwargs["width"] = width
-            if height is not None:
-                kwargs["height"] = height
-
-            svg_content = self.scene.to_svg(**kwargs)
-            yield output_num, t, svg_content
-
-    def _convert_frame(
-        self, frame_num: int, t: float, output_file: Path, format: str, **size: int | None
-    ) -> None:
-        """Convert one frame of a sequence, or stop: a missing frame would
-        leave a gap in the sequence, or end the video there."""
-        try:
-            self.converter.convert(
-                self.scene, str(output_file), frame_time=t, formats=[format], **size
-            )
-        except ConversionError as e:
-            raise RuntimeError(
-                f"Frame {frame_num} (t={t:.4f}) could not be converted: {e}"
-            ) from e
 
     # ========================================================================
     # STATIC EXPORTS
@@ -568,7 +467,7 @@ class VSceneExporter:
         loop: int = 0,
         optimize: bool = True,
         cleanup_intermediate_files: bool = True,
-        progress_callback: Callable[[int, int], None] | None = None,
+        progress_callback: ProgressCallback | None = None,
         time_range: tuple[float, float] = (0.0, 1.0),
     ) -> str:
         """Export scene as animated GIF file.
@@ -590,18 +489,8 @@ class VSceneExporter:
         Returns:
             Path to the exported GIF file
         """
-        try:
-            from PIL import Image
-        except ImportError:
-            raise RuntimeError(
-                "Pillow (PIL) is required for GIF export. Install with: pip install Pillow"
-            )
-
-        # Validation
-        if total_frames < 1:
-            raise ValueError(f"total_frames must be >= 1, got {total_frames}")
-        if framerate < 1:
-            raise ValueError(f"framerate must be >= 1, got {framerate}")
+        frames = FrameRange(total_frames, time_range)
+        self._validate_framerate(framerate)
 
         # Setup output path
         output_path = self._generate_output_path(filename, ".gif")
@@ -614,11 +503,9 @@ class VSceneExporter:
 
         try:
             # Generate PNG frames
-            logger.info(f"Generating {total_frames} frames for GIF...")
-
-            for frame_num, t in self.to_frames(
+            logger.info(f"Generating {len(frames)} frames for GIF...")
+            for _ in self.to_frames(
                 output_dir=str(frames_dir),
-                filename_pattern=self.DEFAULT_FRAME_PATTERN,
                 total_frames=total_frames,
                 format="png",
                 png_width_px=png_width_px,
@@ -628,35 +515,14 @@ class VSceneExporter:
             ):
                 pass
 
-            # Load all frames
             logger.info("Creating GIF from frames...")
-            frames = []
-            for i in range(total_frames):
-                frame_path = frames_dir / f"frame_{i:04d}.png"
-                if frame_path.exists():
-                    frames.append(Image.open(frame_path))
-                else:
-                    logger.warning(f"Frame {frame_path} not found")
-
-            if not frames:
-                raise RuntimeError("No frames were generated")
-
-            # Calculate duration per frame in milliseconds
-            duration_ms = int(1000 / framerate)
-
-            # Save as GIF
-            frames[0].save(
+            encode_gif(
+                frame_files(frames_dir, len(frames)),
                 output_path,
-                save_all=True,
-                append_images=frames[1:],
-                duration=duration_ms,
-                loop=loop,
-                optimize=optimize,
+                framerate,
+                loop,
+                optimize,
             )
-
-            # Close all image handles
-            for frame in frames:
-                frame.close()
 
         finally:
             # Cleanup temporary directory if it exists
@@ -696,176 +562,40 @@ class VSceneExporter:
         Returns:
             Path to the exported HTML file
         """
-        from svan2d.vscene.preview import PreviewRenderer
-
         # Validation
-        self._validate_time_range(time_range)
         if total_frames < 2:
             raise ValueError(f"total_frames must be >= 2, got {total_frames}")
-        if framerate < 1:
-            raise ValueError(f"framerate must be >= 1, got {framerate}")
+        frames = FrameRange(total_frames, time_range)
+        self._validate_framerate(framerate)
 
-        # Setup output path
         output_path = self._generate_output_path(filename, ".html")
-
-        # Generate times for frames
-        times = [
-            self._calculate_frame_time(i, total_frames)
-            for i in self._frames_in_range(total_frames, time_range)
-        ]
-
-        # Calculate play interval from framerate
         play_interval_ms = int(1000 / framerate)
 
         # Generate HTML based on mode
         if interactive:
-            logger.info(f"Generating interactive HTML with {total_frames} frames...")
-            preview_renderer = PreviewRenderer(self.scene)
-            html_obj = preview_renderer._render_navigator(
-                times=times, play_interval_ms=play_interval_ms
+            from svan2d.vscene.preview import PreviewRenderer
+
+            logger.info(f"Generating interactive HTML with {len(frames)} frames...")
+            content = (
+                PreviewRenderer(self.scene)
+                ._render_navigator(
+                    times=frames.times, play_interval_ms=play_interval_ms
+                )
+                .data
             )
-            html_content = html_obj.data
+            assert content is not None
         else:
-            logger.info(f"Generating animation-only HTML with {total_frames} frames...")
-            html_content = self._generate_animation_html(times, play_interval_ms)
+            logger.info(f"Generating animation-only HTML with {len(frames)} frames...")
+            content = playing_html(self.scene, frames.times, play_interval_ms)
 
-        # Clean html_content of any html/body/head wrapper tags if present
-        # (in case IPython.display.HTML or other sources added document wrappers)
-        # Only clean if we detect wrapper tags to avoid unnecessary modifications
-        import re
+        # IPython.display.HTML or other sources may have added document wrappers
+        content = without_page(content)
 
-        assert html_content is not None
-
-        if any(
-            tag in html_content.lower()
-            for tag in ["<!doctype", "<html", "<body", "<head"]
-        ):
-            html_content = re.sub(
-                r"<!DOCTYPE[^>]*>", "", html_content, flags=re.IGNORECASE
-            )
-            html_content = re.sub(
-                r"</?html[^>]*>", "", html_content, flags=re.IGNORECASE
-            )
-            html_content = re.sub(
-                r"<head>.*?</head>", "", html_content, flags=re.IGNORECASE | re.DOTALL
-            )
-            html_content = re.sub(
-                r"</?body[^>]*>", "", html_content, flags=re.IGNORECASE
-            )
-            html_content = html_content.strip()
-            logger.debug("Cleaned HTML wrapper tags from content before embedding")
-
-        # Choose output format based on embeddable flag
-        if embeddable:
-            # Export only the content for embedding into existing pages
-            final_html = html_content
-            logger.info(f"Exporting embeddable HTML fragment (no document wrapper)")
-        else:
-            # Wrap in complete HTML document for standalone use
-            final_html = f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Svan2D Animation</title>
-    <style>
-        body {{
-            margin: 0;
-            padding: 20px;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
-            background: #f5f5f5;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-        }}
-    </style>
-</head>
-<body>
-    {html_content}
-</body>
-</html>
-"""
-        assert final_html is not None
-
-        # Write to file
-        output_path.write_text(final_html, encoding="utf-8")
+        output_path.write_text(
+            content if embeddable else html_page(content), encoding="utf-8"
+        )
         logger.info(f'HTML exported to "{output_path}"')
         return str(output_path)
-
-    def _generate_animation_html(
-        self, times: list[float], play_interval_ms: int
-    ) -> str:
-        """Generate simple auto-playing animation HTML without controls.
-
-        Args:
-            times: List of time points to render
-            play_interval_ms: Milliseconds between frames
-
-        Returns:
-            HTML string with embedded SVG frames and auto-play script
-        """
-        import uuid
-
-        preview_id = str(uuid.uuid4())[:8]
-        num_frames = len(times)
-
-        # Generate all SVG frames
-        frames_html = []
-        session = RenderSession()
-        for i, t in enumerate(times):
-            svg = self.scene.to_svg(frame_time=t, log=False, session=session)
-            active = "active" if i == 0 else ""
-            frames_html.append(
-                f"""
-                <div class="frame-{preview_id} {active}" id="frame-{preview_id}-{i}">
-                    {svg}
-                </div>
-            """
-            )
-
-        # Build complete HTML with minimal styling and auto-play
-        html = f"""
-            <style>
-                .animation-container-{preview_id} {{
-                    display: inline-block;
-                }}
-                .frame-{preview_id} {{
-                    display: none;
-                }}
-                .frame-{preview_id}.active {{
-                    display: block;
-                }}
-            </style>
-            <div class="animation-container-{preview_id}">
-                {''.join(frames_html)}
-            </div>
-            <script>
-                (function() {{
-                    let currentFrame = 0;
-                    const totalFrames = {num_frames};
-                    const interval = {play_interval_ms};
-
-                    function showFrame(index) {{
-                        const frames = document.querySelectorAll('.frame-{preview_id}');
-                        frames.forEach(f => f.classList.remove('active'));
-                        if (frames[index]) {{
-                            frames[index].classList.add('active');
-                        }}
-                    }}
-
-                    function nextFrame() {{
-                        currentFrame = (currentFrame + 1) % totalFrames;
-                        showFrame(currentFrame);
-                    }}
-
-                    // Auto-start animation
-                    setInterval(nextFrame, interval);
-                }})();
-            </script>
-        """
-
-        return html
 
     def to_frames(
         self,
@@ -876,10 +606,10 @@ class VSceneExporter:
         png_width_px: int | None = None,
         png_height_px: int | None = None,
         cleanup_svg_after_png_conversion: bool = True,
-        progress_callback: Callable[[int, int], None] | None = None,
+        progress_callback: ProgressCallback | None = None,
         parallel_workers: int = 0,
         time_range: tuple[float, float] = (0.0, 1.0),
-    ):
+    ) -> Iterator[tuple[int, float]]:
         """Export animation as frame sequence.
 
         Args:
@@ -901,9 +631,7 @@ class VSceneExporter:
             Tuple of (frame_num, frame_time) for progress tracking
         """
         # Validation
-        self._validate_time_range(time_range)
-        if total_frames < 1:
-            raise ValueError(f"total_frames must be >= 1, got {total_frames}")
+        frames = FrameRange(total_frames, time_range)
         if format not in self.SUPPORTED_FRAME_FORMATS:
             raise ValueError(
                 f"format must be one of {self.SUPPORTED_FRAME_FORMATS}, got '{format}'"
@@ -917,192 +645,49 @@ class VSceneExporter:
         frames_dir.mkdir(parents=True, exist_ok=True)
         started = time.time()
 
+        logger.info(f"Generating {len(frames)} frames in {format} format...")
+
         # Use parallel rendering for PNG if requested and converter supports it
         # Minimum 2 workers needed for parallelism benefit
-        if format == "png" and parallel_workers >= 2:
-            if isinstance(self.converter, SVGConverter) and self.converter.parallel:
-                yield from self._to_frames_parallel(
-                    self.converter,
-                    frames_dir,
-                    filename_pattern,
-                    total_frames,
-                    png_width_px,
-                    png_height_px,
-                    parallel_workers,
-                    progress_callback,
-                    time_range,
-                )
-                return
-            else:
+        parallel = format == "png" and parallel_workers >= 2
+        if (
+            parallel
+            and isinstance(self.converter, SVGConverter)
+            and self.converter.parallel
+        ):
+            yield from write_png_frames_in_parallel(
+                self.scene,
+                self.converter,
+                frames,
+                frames_dir,
+                filename_pattern,
+                png_width_px,
+                png_height_px,
+                parallel_workers,
+                progress_callback,
+            )
+        else:
+            if parallel:
                 logger.warning(
-                    f"Parallel rendering not supported for {type(self.converter).__name__}, "
-                    "using sequential."
+                    "Parallel rendering not supported for "
+                    f"{type(self.converter).__name__}, using sequential."
                 )
-
-        logger.info(f"Generating {total_frames} frames in {format} format...")
-
-        write_svg = format == "svg" or (
-            format == "png" and not cleanup_svg_after_png_conversion
-        )
-
-        session = RenderSession()
-        for frame_num, t in self._step_frames(
-            total_frames, progress_callback, time_range
-        ):
-            filename = filename_pattern.format(frame_num)
-
-            if write_svg:
-                (frames_dir / f"{filename}.svg").write_text(
-                    self.scene.to_svg(frame_time=t, log=False, session=session),
-                    encoding="utf-8",
-                )
-
-            if format == "png":
-                self._convert_frame(
-                    frame_num,
-                    t,
-                    frames_dir / f"{filename}.png",
-                    "png",
-                    png_width_px=png_width_px,
-                    png_height_px=png_height_px,
-                )
-            elif format == "pdf":
-                self._convert_frame(frame_num, t, frames_dir / f"{filename}.pdf", "pdf")
-
-            yield frame_num, t
+            yield from write_frames(
+                self.scene,
+                self.converter,
+                frames,
+                frames_dir,
+                filename_pattern,
+                format,
+                png_width_px,
+                png_height_px,
+                keep_svg=format == "png" and not cleanup_svg_after_png_conversion,
+                progress=progress_callback,
+            )
 
         logger.info(
-            f"Frame generation complete: {total_frames} frames in "
+            f"Frame generation complete: {len(frames)} frames in "
             f"{time.time() - started:.2f}s ({frames_dir})"
-        )
-
-    def _to_frames_parallel(
-        self,
-        converter: SVGConverter,
-        frames_dir: Path,
-        filename_pattern: str,
-        total_frames: int,
-        png_width_px: int | None,
-        png_height_px: int | None,
-        parallel_workers: int,
-        progress_callback: Callable[[int, int], None] | None = None,
-        time_range: tuple[float, float] = (0.0, 1.0),
-    ):
-        """Generate PNG frames with parallel conversion using temp files.
-
-        Phase 1: Generate SVGs sequentially, write to temp files (minimal memory)
-        Phase 2: Convert all SVGs to PNGs in parallel
-        Phase 3: Clean up temp SVG files
-        """
-        from concurrent.futures import ThreadPoolExecutor, as_completed
-
-        width, height = pixel_size(self.scene, png_width_px, png_height_px)
-
-        # Calculate scale for SVG generation
-        scale = min(width / self.scene.width, height / self.scene.height)
-
-        total_start = time.time()
-
-        # Create temp directory for SVG files
-        svg_temp_dir = frames_dir / "_temp_svg"
-        svg_temp_dir.mkdir(exist_ok=True)
-
-        logger.debug(f"Writing svg to tmp dir: {svg_temp_dir}")
-
-        # Phase 1: Generate SVGs and write to temp files immediately
-        logger.info("Phase 1: Generating SVG files...")
-        svg_start = time.time()
-        frame_data: list[tuple[int, float, str, str]] = []
-
-        for frame_num, t, svg_content in self._generate_svg_frames(
-            total_frames,
-            progress_callback,
-            time_range=time_range,
-            render_scale=scale,
-            width=width,
-            height=height,
-        ):
-            filename = filename_pattern.format(frame_num)
-            svg_path = svg_temp_dir / f"{filename}.svg"
-            png_path = frames_dir / f"{filename}.png"
-
-            svg_path.write_text(svg_content, encoding="utf-8")
-            frame_data.append((frame_num, t, str(svg_path), str(png_path)))
-
-        svg_time = time.time() - svg_start
-        logger.info(f"Phase 1 complete: {svg_time:.2f}s")
-
-        # Phase 2: Convert all SVGs to PNGs in parallel
-        workers_info = (
-            f" with {parallel_workers} parallel workers" if parallel_workers > 1 else ""
-        )
-        logger.info(f"Phase 2: Converting {total_frames} SVGs to PNG{workers_info}...")
-        png_start = time.time()
-
-        def convert_frame(data):
-            frame_num, t, svg_path, png_path = data
-            # Read SVG from temp file
-            with open(svg_path, "r", encoding="utf-8") as f:
-                svg_content = f.read()
-            try:
-                converter.render_svg_to_png(svg_content, png_path, width, height)
-            except ConversionError as e:
-                return frame_num, t, e
-            return frame_num, t, None
-
-        completed = {}
-        failed: dict[int, ConversionError] = {}
-        frames_done = 0
-
-        with ThreadPoolExecutor(max_workers=parallel_workers) as executor:
-            futures = {
-                executor.submit(convert_frame, data): data[0] for data in frame_data
-            }
-
-            for future in as_completed(futures):
-                frame_num, t, error = future.result()
-                completed[frame_num] = (frame_num, t)
-
-                if error is not None:
-                    failed[frame_num] = error
-
-                frames_done += 1
-                if progress_callback:
-                    progress_callback(frames_done, total_frames)
-                else:
-                    self._log_progress(frames_done, total_frames)
-
-        png_time = time.time() - png_start
-        logger.info(f"Phase 2 complete: {png_time:.2f}s")
-
-        # Phase 3: Clean up temp SVG files
-        logger.debug("Cleaning up temp SVG files...")
-        for _, _, svg_path, _ in frame_data:
-            try:
-                Path(svg_path).unlink()
-            except OSError:
-                pass
-        try:
-            svg_temp_dir.rmdir()
-        except OSError:
-            pass
-
-        if failed:
-            first = failed[min(failed)]
-            raise RuntimeError(
-                f"Frame {', '.join(map(str, sorted(failed)))} could not be converted: "
-                f"{first}"
-            ) from first
-
-        # Yield results in frame order
-        for frame_num in range(total_frames):
-            if frame_num in completed:
-                yield completed[frame_num]
-
-        total_time = time.time() - total_start
-        logger.info(
-            f"Frame generation complete: {total_frames} frames in {total_time:.2f}s "
-            f"(SVG: {svg_time:.2f}s, PNG: {png_time:.2f}s)"
         )
 
     def to_mp4(
@@ -1115,7 +700,7 @@ class VSceneExporter:
         cleanup_intermediate_files: bool = True,
         codec: str = DEFAULT_CODEC,
         num_thumbnails: int = 0,
-        progress_callback: Callable[[int, int], None] | None = None,
+        progress_callback: ProgressCallback | None = None,
         parallel_workers: int = 0,
         time_range: tuple[float, float] = (0.0, 1.0),
     ) -> str:
@@ -1144,91 +729,79 @@ class VSceneExporter:
             Path to the exported video file
         """
         # Validation
-        self._validate_video_params(total_frames, framerate, num_thumbnails, codec)
+        frames = FrameRange(total_frames, time_range)
+        self._validate_video_params(framerate, num_thumbnails, codec)
 
-        if not self._check_ffmpeg_available():
+        if not ffmpeg_available():
             raise RuntimeError(
                 "ffmpeg is required for video export but is not available"
             )
 
         # Setup output path
         output_path = self._generate_output_path(filename, ".mp4")
-        base_name = output_path.stem
+        thumbnails_dir = self.output_dir / f"{output_path.stem}_thumbnails"
+        thumbnails = {
+            i: thumbnails_dir / f"thumbnail_{i:04d}.png"
+            for i in frames.spread(num_thumbnails)
+        }
 
         # A converter that draws in memory streams its frames into ffmpeg,
         # unless the frame files themselves are wanted.
         if cleanup_intermediate_files and isinstance(self.converter, PixelConverter):
-            return self._stream_mp4(
+            size = pixel_size(self.scene, png_width_px, png_height_px)
+            self._stream_mp4(
                 self.converter,
-                output_path,
-                base_name,
-                total_frames,
-                framerate,
-                png_width_px,
-                png_height_px,
-                codec,
-                num_thumbnails,
+                frames,
+                VideoStream(output_path, *size, framerate, codec),
+                size,
+                thumbnails,
                 progress_callback,
-                time_range,
             )
+        else:
+            # Setup frame directory
+            frames_dir, temp_context = self._setup_frame_dir(
+                output_path.stem, cleanup_intermediate_files
+            )
+            try:
+                logger.info(f"Generating {len(frames)} frames for video...")
+                for _ in self.to_frames(
+                    output_dir=str(frames_dir),
+                    total_frames=total_frames,
+                    format="png",
+                    png_width_px=png_width_px,
+                    png_height_px=png_height_px,
+                    progress_callback=progress_callback,
+                    parallel_workers=parallel_workers,
+                    time_range=time_range,
+                ):
+                    pass
 
-        # Setup frame directory
-        frames_dir, temp_context = self._setup_frame_dir(
-            base_name, cleanup_intermediate_files
-        )
+                logger.info("Encoding video with ffmpeg...")
+                encode_video(frames_dir, output_path, framerate, codec)
 
-        try:
-            # Generate PNG frames
-            logger.info(f"Generating {total_frames} frames for video...")
+                files = frame_files(frames_dir, len(frames))
+                for i, thumbnail in thumbnails.items():
+                    thumbnail.parent.mkdir(exist_ok=True)
+                    shutil.copy(files[i], thumbnail)
+            finally:
+                # Cleanup temporary directory if it exists
+                if temp_context:
+                    temp_context.cleanup()
 
-            frame_times = []  # Track for thumbnail generation
-            for frame_num, t in self.to_frames(
-                output_dir=str(frames_dir),
-                filename_pattern=self.DEFAULT_FRAME_PATTERN,
-                total_frames=total_frames,
-                format="png",
-                png_width_px=png_width_px,
-                png_height_px=png_height_px,
-                progress_callback=progress_callback,
-                parallel_workers=parallel_workers,
-                time_range=time_range,
-            ):
-                frame_times.append(t)
-
-            # Create video with ffmpeg
-            logger.info("Encoding video with ffmpeg...")
-            encoding_started = time.time()
-            self._create_video_from_pngs(frames_dir, output_path, framerate, codec)
-            encoding_time = time.time() - encoding_started
-
-            # Generate thumbnails if requested
-            if num_thumbnails > 0:
-                self._generate_thumbnails(
-                    frames_dir, base_name, total_frames, num_thumbnails
-                )
-
-        finally:
-            # Cleanup temporary directory if it exists
-            if temp_context:
-                temp_context.cleanup()
-
-        logger.info(f'Video exported to "{output_path}" (encoding {encoding_time:.2f}s)')
+        if thumbnails:
+            logger.info(f"{len(thumbnails)} thumbnails saved to {thumbnails_dir}")
+        logger.info(f'Video exported to "{output_path}"')
         return str(output_path)
 
     def _stream_mp4(
         self,
         converter: PixelConverter,
-        output_path: Path,
-        base_name: str,
-        total_frames: int,
-        framerate: int,
-        png_width_px: int | None,
-        png_height_px: int | None,
-        codec: str,
-        num_thumbnails: int,
-        progress_callback: Callable[[int, int], None] | None,
-        time_range: tuple[float, float],
-    ) -> str:
+        frames: FrameRange,
+        video: VideoStream,
+        size: tuple[int, int],
+        thumbnails: dict[int, Path],
+        progress_callback: ProgressCallback | None,
+    ) -> None:
         """Draw each frame and hand its pixels straight to ffmpeg.
 
         For a converter that draws in memory: no SVG is made and no PNG
@@ -1236,227 +809,23 @@ class VSceneExporter:
         The video is the one the PNG route makes. Thumbnails are written as
         their frames come by.
         """
-        width, height = pixel_size(self.scene, png_width_px, png_height_px)
-        frames = self._frames_in_range(total_frames, time_range)
-        thumbnails = (
-            set(self._thumbnail_indices(total_frames, num_thumbnails))
-            if num_thumbnails > 0
-            else set()
-        )
-        thumb_dir = self.output_dir / f"{base_name}_thumbnails"
-
-        cmd = [
-            "ffmpeg",
-            "-y",  # Overwrite output file
-            "-loglevel",
-            "error",
-            "-f",
-            "rawvideo",
-            "-pix_fmt",
-            "rgba",
-            "-s",
-            f"{width}x{height}",
-            "-framerate",
-            str(framerate),
-            "-i",
-            "-",
-            *self._ffmpeg_output_args(codec, output_path),
-        ]
-
         logger.info(f"Generating {len(frames)} frames for video, streamed into ffmpeg...")
         started = time.time()
-        thumbnails_written = 0
-        with tempfile.TemporaryFile() as stderr_file:
-            ffmpeg = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=stderr_file)
-            assert ffmpeg.stdin is not None
-            try:
-                for output_num, frame_num in enumerate(frames):
-                    reset_point_pool()
-                    t = self._calculate_frame_time(frame_num, total_frames)
-                    if progress_callback:
-                        progress_callback(output_num, len(frames))
-                    else:
-                        self._log_progress(output_num, len(frames))
-
-                    ffmpeg.stdin.write(
-                        converter.frame_pixels(self.scene, t, width, height)
+        with video:
+            for frame_num, t in frames.steps(progress_callback):
+                video.write(converter.frame_pixels(self.scene, t, *size))
+                if frame_num in thumbnails:
+                    thumbnail = thumbnails[frame_num]
+                    thumbnail.parent.mkdir(exist_ok=True)
+                    converter.convert(
+                        self.scene,
+                        str(thumbnail),
+                        frame_time=t,
+                        formats=["png"],
+                        png_width_px=size[0],
+                        png_height_px=size[1],
                     )
-                    if output_num in thumbnails:
-                        thumb_dir.mkdir(parents=True, exist_ok=True)
-                        converter.convert(
-                            self.scene,
-                            str(thumb_dir / f"thumbnail_{output_num:04d}.png"),
-                            frame_time=t,
-                            formats=["png"],
-                            png_width_px=width,
-                            png_height_px=height,
-                        )
-                        thumbnails_written += 1
-                ffmpeg.stdin.close()
-            except BrokenPipeError:
-                pass  # ffmpeg stopped early; its exit code and stderr say why
-            except BaseException:
-                ffmpeg.kill()
-                ffmpeg.wait()
-                raise
-            generation_time = time.time() - started
-            logger.info(
-                f"Frame generation complete: {len(frames)} frames in "
-                f"{generation_time:.2f}s (streamed into ffmpeg)"
-            )
-
-            ffmpeg.wait()
-            encoding_time = time.time() - started - generation_time
-            if ffmpeg.returncode != 0:
-                stderr_file.seek(0)
-                stderr = stderr_file.read().decode(errors="replace")
-                logger.error(f"ffmpeg failed with return code {ffmpeg.returncode}")
-                logger.error(f"stderr: {stderr}")
-                raise RuntimeError(f"Video encoding failed: {stderr}")
-
-        if thumbnails_written:
-            logger.info(f"{thumbnails_written} thumbnails saved to {thumb_dir}")
-        logger.info(f'Video exported to "{output_path}" (encoding {encoding_time:.2f}s)')
-        return str(output_path)
-
-    @staticmethod
-    def _thumbnail_indices(total_frames: int, num_thumbnails: int) -> list[int]:
-        """Which frames become thumbnails: the middle one, or evenly spaced
-        from start to end."""
-        if num_thumbnails == 1:
-            return [total_frames // 2]
-        return [
-            int(i * (total_frames - 1) / (num_thumbnails - 1))
-            for i in range(num_thumbnails)
-        ]
-
-    def _generate_thumbnails(
-        self,
-        frames_dir: Path,
-        base_name: str,
-        total_frames: int,
-        num_thumbnails: int,
-    ) -> None:
-        """Generate thumbnails from frame sequence
-
-        Args:
-            frames_dir: Directory containing frame PNG files
-            base_name: Base name for thumbnail directory
-            total_frames: Total number of frames
-            num_thumbnails: Number of thumbnails to generate
-        """
-        thumbnail_indices = self._thumbnail_indices(total_frames, num_thumbnails)
-
-        # Create thumbnail directory
-        thumb_dir = self.output_dir / f"{base_name}_thumbnails"
-        thumb_dir.mkdir(parents=True, exist_ok=True)
-
-        # Copy thumbnail frames
-        copied_count = 0
-        for idx in thumbnail_indices:
-            src = frames_dir / f"frame_{idx:04d}.png"
-            dst = thumb_dir / f"thumbnail_{idx:04d}.png"
-
-            if src.exists():
-                try:
-                    shutil.copy(src, dst)
-                    copied_count += 1
-                except OSError as e:
-                    logger.warning(f"Failed to copy thumbnail {src}: {e}")
-            else:
-                logger.warning(f"Frame {src} not found for thumbnail")
-
-        if copied_count > 0:
-            logger.info(f"{copied_count} thumbnails saved to {thumb_dir}")
-        else:
-            logger.warning("No thumbnails were generated")
-
-    @staticmethod
-    def _ffmpeg_output_args(codec: str, output_path: Path) -> list[str]:
-        """How ffmpeg encodes the video, whatever the frames come in as."""
-        return [
-            "-c:v",
-            codec,
-            "-vf",
-            "scale=out_color_matrix=bt709:out_range=tv,"
-            "setparams=range=tv:colorspace=bt709:color_trc=bt709:color_primaries=bt709",
-            "-pix_fmt",
-            "yuv420p",
-            "-color_range",
-            "tv",
-            "-colorspace",
-            "bt709",
-            "-color_trc",
-            "bt709",
-            "-color_primaries",
-            "bt709",
-            str(output_path),
-        ]
-
-    def _create_video_from_pngs(
-        self,
-        png_dir: Path,
-        output_path: Path,
-        framerate: int,
-        codec: str,
-    ) -> None:
-        """Create video from PNG frames using ffmpeg
-
-        Args:
-            png_dir: Directory containing PNG frames
-            output_path: Output video file path
-            framerate: Video framerate
-            codec: Video codec to use
-        """
-        input_pattern = str(png_dir / "frame_%04d.png")
-
-        cmd = [
-            "ffmpeg",
-            "-y",  # Overwrite output file
-            "-framerate",
-            str(framerate),
-            "-i",
-            input_pattern,
-            *self._ffmpeg_output_args(codec, output_path),
-        ]
-
-        try:
-            result = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                check=True,
-                timeout=300,  # 5 minute timeout
-            )
-            logger.debug("Video encoding complete")
-
-        except subprocess.CalledProcessError as e:
-            logger.error(f"ffmpeg failed with return code {e.returncode}")
-            logger.error(f"stderr: {e.stderr}")
-            raise RuntimeError(f"Video encoding failed: {e.stderr}")
-
-        except subprocess.TimeoutExpired:
-            logger.error("ffmpeg timed out after 5 minutes")
-            raise RuntimeError("Video encoding timed out")
-
-        except Exception as e:
-            logger.error(f"Unexpected error during video encoding: {e}")
-            raise
-
-    def _check_ffmpeg_available(self) -> bool:
-        """Check if ffmpeg is available on the system
-
-        Returns:
-            True if ffmpeg is available
-        """
-        try:
-            subprocess.run(
-                ["ffmpeg", "-version"], capture_output=True, check=True, timeout=5
-            )
-            return True
-        except (
-            subprocess.CalledProcessError,
-            FileNotFoundError,
-            subprocess.TimeoutExpired,
-        ):
-            return False
+        logger.info(
+            f"Frame generation complete: {len(frames)} frames in "
+            f"{time.time() - started:.2f}s (streamed into ffmpeg)"
+        )

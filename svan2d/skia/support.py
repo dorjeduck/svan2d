@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 from svan2d.primitive.registry import get_skia_renderer_class_for_state
 from svan2d.skia.clipping import clip_states_of, mask_states_of
 from svan2d.skia.filters import supports_filter
+from svan2d.skia.gradients import supports_gradient
 
 if TYPE_CHECKING:
     from svan2d.primitive.state.base import State
@@ -84,8 +85,7 @@ def _check_vscene(scene: "VScene", add) -> None:
 def _check_element(element, add) -> None:
     # VElementGroup: recurse into children; its own state is transform-only.
     if hasattr(element, "elements"):
-        group_state = _safe_frame(element)
-        if group_state is not None:
+        for group_state in _element_states(element):
             # A group's drawing applies no filter, not even one Skia has.
             if group_state.filter is not None:
                 add(f"{type(group_state).__name__}: filter")
@@ -122,12 +122,15 @@ def _check_state_features(state: "State", add) -> None:
     if filter_ is not None and not supports_filter(filter_):
         add(f"{type(state).__name__}: filter {type(filter_).__name__}")
     _check_clips_and_masks(clip_states_of(state), mask_states_of(state), add)
-    if getattr(state, "fill_gradient", None) is not None or getattr(state, "stroke_gradient", None) is not None:
-        add(f"{type(state).__name__}: gradient")
-    # PathBandState carries per-segment gradients (a tuple) rather than a single one.
-    stroke_gradients = getattr(state, "stroke_gradients", None)
-    if stroke_gradients is not None and any(g is not None for g in stroke_gradients):
-        add(f"{type(state).__name__}: gradient")
+    gradients = [
+        getattr(state, "fill_gradient", None),
+        getattr(state, "stroke_gradient", None),
+        # PathBandState also carries per-segment gradients.
+        *(getattr(state, "stroke_gradients", None) or ()),
+    ]
+    for gradient in gradients:
+        if gradient is not None and not supports_gradient(gradient):
+            add(f"{type(state).__name__}: gradient {type(gradient).__name__}")
     if getattr(state, "fill_pattern", None) is not None or getattr(state, "stroke_pattern", None) is not None:
         add(f"{type(state).__name__}: pattern")
 
@@ -165,13 +168,14 @@ def _element_states(element):
                 yield ks.outgoing_state
         return
     # frame_fn elements have no static keystates — sample across the timeline.
-    sampled = _safe_frame(element)
-    if sampled is not None:
-        yield sampled
+    for i in range(11):
+        sampled = _safe_frame(element, i / 10)
+        if sampled is not None:
+            yield sampled
 
 
-def _safe_frame(element):
+def _safe_frame(element, t: float):
     try:
-        return element.get_frame(0.0)
+        return element.get_frame(t)
     except Exception:
         return None

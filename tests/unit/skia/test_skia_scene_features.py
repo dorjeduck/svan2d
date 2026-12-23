@@ -494,6 +494,27 @@ def test_nested_group_easing(tmp_path, t):
     assert_matches_resvg(_scene().add_element(outer), tmp_path, t=t)
 
 
+@pytest.mark.integration
+@pytest.mark.parametrize("fields", [
+    dict(rotation=30, transform_origin_x=40, transform_origin_y=-25),
+    dict(scale=0.5, transform_origin_x=-50, transform_origin_y=30),
+    dict(scale_x=1.4, scale_y=0.6),
+    dict(scale=0.8, scale_x=1.5, scale_y=0.5, rotation=20),
+    dict(skew_x=25),
+    dict(skew_y=-20, transform_origin_x=30, transform_origin_y=30),
+    dict(pos=Point2D(15, -10), rotation=-40, scale=0.7, scale_x=1.3, skew_x=15,
+         transform_origin_x=25, transform_origin_y=40),
+    dict(pos=Point2D(20, 10), transform_origin_x=60),
+    dict(rotation=15, y_up=True),
+], ids=lambda fields: "-".join(fields))
+def test_group_transform(tmp_path, fields):
+    child = VElement(state=RectangleState(
+        pos=Point2D(20, 15), width=70, height=40, fill_color=Color("#ff8000")
+    ))
+    group = VElementGroup(elements=[child]).keystate(VElementGroupState(**fields))
+    assert_matches_resvg(_scene().add_element(group), tmp_path)
+
+
 # --------------------------------------------------------------------------
 # A sequence at another aspect than its own
 # --------------------------------------------------------------------------
@@ -606,4 +627,29 @@ def test_check_scene_reports_glow_on_group():
 
     group = VElementGroup(elements=[VElement(state=_rect())]).keystate(
         VElementGroupState(filter=GlowFilter()))
+    assert any("filter" in r for r in check_scene(_scene().add_element(group)))
+
+
+# --------------------------------------------------------------------------
+# What check_scene sees
+# --------------------------------------------------------------------------
+
+
+def _blurred(state, t=1.0):
+    from dataclasses import replace
+
+    from svan2d.primitive.effect.filter.gaussian_blur import GaussianBlurFilter
+
+    return replace(state, filter=GaussianBlurFilter(std_deviation=2)) if t > 0.4 else state
+
+
+def test_check_scene_looks_along_a_frame_fn():
+    circle = CircleState(radius=20, fill_color=Color("#ffffff"))
+    scene = _scene().add_element(VElement().frame_fn(_blurred, base_state=circle))
+    assert any("filter" in r for r in check_scene(scene))
+
+
+def test_check_scene_sees_a_groups_later_keystates():
+    state = VElementGroupState()
+    group = VElementGroup(elements=[_overlay_element()]).keystates([state, _blurred(state)])
     assert any("filter" in r for r in check_scene(_scene().add_element(group)))

@@ -13,6 +13,7 @@ import skia
 
 from svan2d.skia.clipping import clip_states_of, draw_clipped, mask_states_of
 from svan2d.skia.filters import image_filter
+from svan2d.skia.gradients import gradient_shader
 
 if TYPE_CHECKING:
     from svan2d.core.color import Color
@@ -252,10 +253,18 @@ class SkiaRenderer(ABC):
 
     @staticmethod
     def fill_paint(state: "State") -> skia.Paint | None:
-        """Build a solid-color fill Paint, or None when there is no fill.
+        """Build the fill Paint, a gradient before a color, or None when there is
+        no fill. fill_opacity belongs to the color, as in SVG.
 
-        (Gradient/pattern fills are a separate capability, validated up front.)
+        (Pattern fills are a separate capability, validated up front.)
         """
+        gradient = getattr(state, "fill_gradient", None)
+        if gradient is not None:
+            return skia.Paint(
+                AntiAlias=True,
+                Style=skia.Paint.kFill_Style,
+                Shader=gradient_shader(gradient),
+            )
         color = getattr(state, "fill_color", None)
         if color is None or color.is_none():
             return None
@@ -266,9 +275,18 @@ class SkiaRenderer(ABC):
 
     @staticmethod
     def stroke_paint(state: "State") -> skia.Paint | None:
-        """Build a solid-color stroke Paint, or None when there is no stroke."""
-        color = getattr(state, "stroke_color", None)
+        """Build the stroke Paint, a gradient before a color, or None when there
+        is no stroke. stroke_opacity belongs to the color, as in SVG."""
         width = getattr(state, "stroke_width", 0)
+        gradient = getattr(state, "stroke_gradient", None)
+        if gradient is not None and width > 0:
+            return skia.Paint(
+                AntiAlias=True,
+                Style=skia.Paint.kStroke_Style,
+                StrokeWidth=float(width),
+                Shader=gradient_shader(gradient),
+            )
+        color = getattr(state, "stroke_color", None)
         if color is None or color.is_none() or width <= 0:
             return None
         opacity = getattr(state, "stroke_opacity", 1.0)

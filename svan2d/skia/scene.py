@@ -13,12 +13,13 @@ loop performs no capability checks.
 from __future__ import annotations
 
 import dataclasses
+import math
 from typing import TYPE_CHECKING
 
 import skia
 
 from svan2d.core.enums import Origin
-from svan2d.skia.base import SkiaContext, SkiaRenderer, skia_color
+from svan2d.skia.base import SkiaContext, skia_color
 from svan2d.skia.clipping import clip_states_of, draw_clipped, mask_states_of
 from svan2d.primitive.registry import get_skia_renderer_for_state
 from svan2d.transition.pause import local_pause_t, pause_opacity
@@ -26,6 +27,7 @@ from svan2d.transition.scene.base import RenderContext
 from svan2d.transition.scene.registry import get_skia_transition
 
 if TYPE_CHECKING:
+    from svan2d.velement.velement_group import VElementGroupState
     from svan2d.vscene.camera_state import CameraState
     from svan2d.vscene.vscene import VScene
     from svan2d.vscene.vscene_composite import VSceneComposite
@@ -308,6 +310,17 @@ def _draw_children(canvas, elements, frame_time: float, ctx: SkiaContext) -> Non
             renderer.draw(canvas, state, ctx)
 
 
+def _apply_group_transform(canvas, state: "VElementGroupState") -> None:
+    """VElementGroup._build_transform_string as canvas operations."""
+    canvas.translate(state.transform_origin_x, state.transform_origin_y)
+    canvas.translate(state.pos.x, -state.pos.y)
+    canvas.rotate(-state.rotation)
+    canvas.scale(state.scale * state.scale_x, state.scale * state.scale_y)
+    canvas.skew(math.tan(math.radians(-state.skew_x)), 0.0)
+    canvas.skew(0.0, math.tan(math.radians(-state.skew_y)))
+    canvas.translate(-state.transform_origin_x, -state.transform_origin_y)
+
+
 def _draw_group(canvas, group, group_state, frame_time: float, ctx: SkiaContext) -> None:
     # The children run on the group's own time: get_frame has applied the
     # group's easing to frame_time and kept the result.
@@ -320,7 +333,7 @@ def _draw_group(canvas, group, group_state, frame_time: float, ctx: SkiaContext)
 
     canvas.save()
     try:
-        SkiaRenderer._apply_transform(canvas, group_state)
+        _apply_group_transform(canvas, group_state)
         opacity = getattr(group_state, "opacity", None)
         opacity = 1.0 if opacity is None else opacity
         if opacity < 1.0:

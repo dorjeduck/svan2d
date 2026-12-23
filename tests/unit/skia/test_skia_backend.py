@@ -494,7 +494,7 @@ def test_new_renderers_resolve_to_dedicated():
 
 
 @pytest.mark.unit
-def test_check_scene_reports_pathband_gradient():
+def test_check_scene_accepts_pathband_gradient():
     from svan2d.core.point2d import Point2D
     from svan2d.primitive.state.path_band import PathBandState
     from svan2d.primitive.effect.gradient.linear import LinearGradient
@@ -510,7 +510,7 @@ def test_check_scene_reports_pathband_gradient():
     reasons = check_scene(
         VScene(width=50, height=50).add_element(VElement(state=state))
     )
-    assert any("gradient" in r for r in reasons)
+    assert reasons == []
 
 
 @pytest.mark.integration

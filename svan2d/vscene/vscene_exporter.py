@@ -90,6 +90,10 @@ class VSceneExporter:
     CONVERTER_MODULES = {
         ConverterType.CAIROSVG: ("cairo_svg_converter", "CairoSvgConverter"),
         ConverterType.INKSCAPE: ("inkscape_svg_converter", "InkscapeSvgConverter"),
+        ConverterType.IMAGEMAGICK: (
+            "imagemagick_svg_converter",
+            "ImageMagickSvgConverter",
+        ),
         ConverterType.PLAYWRIGHT: ("playwright_svg_converter", "PlaywrightSvgConverter"),
         ConverterType.PLAYWRIGHT_HTTP: (
             "playwright_http_svg_converter",
@@ -104,10 +108,10 @@ class VSceneExporter:
         """Initialize converter instance based on type"""
         entry = self.CONVERTER_MODULES.get(converter)
         if entry is None:
-            logger.warning(
-                f"Unrecognized converter '{converter}', defaulting to CairoSVG"
+            available = ", ".join(sorted(self.CONVERTER_MODULES))
+            raise ValueError(
+                f"Unknown converter '{converter}'. Available: {available}"
             )
-            entry = self.CONVERTER_MODULES[ConverterType.CAIROSVG]
 
         module_name, class_name = entry
         module = import_module(f"svan2d.converter.{module_name}")

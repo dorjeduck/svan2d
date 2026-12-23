@@ -7,6 +7,7 @@ from svan2d.velement.keystate import KeyState
 from svan2d.velement.transition import TransitionConfig
 
 from . import linspace
+from .held import held
 
 
 def hold(
@@ -17,7 +18,8 @@ def hold(
 ) -> list[KeyState]:
     """Hold at state(s) for a duration, centered at 'at'.
 
-    Creates two identical keystates bracketing each hold period.
+    Creates two identical keystates bracketing each hold period, or one if
+    it has no length.
 
     Args:
         states: State to hold, or list of states.
@@ -44,10 +46,7 @@ def hold(
             raise ValueError("'at' must be float when 'states' is a single State")
 
         half = hold_duration / 2
-        return [
-            KeyState(state=states, time=max(0, at - half)),
-            KeyState(state=states, time=min(1, at + half)),
-        ]
+        return held(states, max(0, at - half), min(1, at + half))
 
     transition = TransitionConfig(easing_dict=easing) if easing else None
 
@@ -67,33 +66,7 @@ def hold(
         )
 
     result = []
-    n = len(states)
-
-    for i, (s, t) in enumerate(zip(states, at)):
-        result.append(KeyState(state=s, time=max(0, t - half)))
-
-        is_last = i == n - 1
-
-        if not (is_last and transition is None):
-            result.append(
-                KeyState(
-                    state=s,
-                    time=min(
-                        1,
-                        t + half,
-                    ),
-                    transition_config=transition,
-                )
-            )
-        else:
-            result.append(
-                KeyState(
-                    state=s,
-                    time=min(
-                        1,
-                        t + half,
-                    ),
-                )
-            )
+    for s, t in zip(states, at):
+        result.extend(held(s, max(0, t - half), min(1, t + half), transition))
 
     return result

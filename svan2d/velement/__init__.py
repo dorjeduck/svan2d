@@ -5,13 +5,11 @@ This package provides the core animation system for svan2d:
 - VElementGroup: Groups multiple elements with shared transforms
 - KeyState: Explicit keystate specification with timing and transitions
 - TransitionConfig: Per-segment easing, curves, and morphing configuration
-- Segment functions: Reusable timeline patterns (hold, fade_inout, bounce, etc.)
 """
 
 from .base_velement import BaseVElement
 from .keystate import KeyState
 from .morphing import MorphingConfig
-from .segments import bounce, crossfade, fade_inout, hold, linspace
 from .transition import TransitionConfig
 from .velement import VElement
 from .velement_group import VElementGroup, VElementGroupState
@@ -24,9 +22,4 @@ __all__ = [
     "KeyState",
     "MorphingConfig",
     "TransitionConfig",
-    "fade_inout",
-    "hold",
-    "linspace",
-    "crossfade",
-    "bounce",
 ]

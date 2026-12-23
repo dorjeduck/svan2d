@@ -3,6 +3,7 @@ from collections.abc import Callable
 
 from svan2d.primitive.state.base import State
 from svan2d.core.point2d import Point2D
+from svan2d.transition.segment.held import held
 from svan2d.transition.segment.slide_effect import SlideEffect
 from svan2d.velement.keystate import KeyState, KeyStates
 from svan2d.velement.transition import TransitionConfig
@@ -67,19 +68,7 @@ def slide_hold_slide(
                 transition_config=entrance_transition,
             )
         )
-        res.append(
-            KeyState(
-                state=state,
-                time=hold_start,
-            )
-        )
-        res.append(
-            KeyState(
-                state=state,
-                time=hold_end,
-                transition_config=exit_transition,
-            )
-        )
+        res.extend(held(state, hold_start, hold_end, exit_transition))
         res.append(
             KeyState(
                 state=s_out,

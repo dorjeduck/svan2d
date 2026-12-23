@@ -8,6 +8,7 @@ from svan2d.velement.keystate import KeyState
 from svan2d.velement.transition import TransitionConfig
 
 from . import linspace
+from .held import held
 
 
 def fade_inout(
@@ -44,18 +45,12 @@ def fade_inout(
                     transition_config=transition,
                 )
             )
-        res.append(KeyState(state=state, time=max(0, t - half_hold)))
-        if t + half_hold < 1:
-            res.append(
-                KeyState(
-                    state=state,
-                    time=min(1, t + half_hold),
-                    transition_config=transition,
-                )
-            )
-            res.append(KeyState(state=sgone, time=min(1, t + half_hold + fade_dur)))
+        hold_start, hold_end = max(0, t - half_hold), min(1, t + half_hold)
+        if hold_end < 1:
+            res.extend(held(state, hold_start, hold_end, transition))
+            res.append(KeyState(state=sgone, time=min(1, hold_end + fade_dur)))
         else:
-            res.append(KeyState(state=state, time=min(1, t + half_hold)))
+            res.extend(held(state, hold_start, hold_end))
         return res
 
     if isinstance(states, State):

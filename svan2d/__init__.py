@@ -26,12 +26,8 @@ from svan2d.velement import (
     VElement,
     VElementGroup,
     VElementGroupState,
-    bounce,
-    crossfade,
-    fade_inout,
-    hold,
-    linspace,
 )
+from svan2d.transition.segment import bounce, crossfade, fade_inout, hold, linspace
 
 # --- VScene ---
 from svan2d.vscene import (

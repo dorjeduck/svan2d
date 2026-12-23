@@ -15,6 +15,7 @@ from svan2d.transition.segment.slide_hold_slide import slide_hold_slide
 from svan2d.transition.segment.arc_swap_positions import arc_swap_positions
 from svan2d.transition.segment.slide_effect import SlideEffect
 from svan2d.transition.easing import in_out
+from svan2d.velement import VElement
 
 
 @pytest.fixture
@@ -30,6 +31,48 @@ def circle_state_2():
 @pytest.fixture
 def rect_state():
     return RectangleState(pos=Point2D(50, 50), width=100, height=60)
+
+
+def test_package_exports_these():
+    """svan2d's own names are the same functions."""
+    import svan2d
+
+    for function in (hold, bounce, crossfade, fade_inout):
+        assert getattr(svan2d, function.__name__) is function
+
+
+class TestHoldOfLengthZero:
+    """A hold of length 0 is one keystate, not two at the same time."""
+
+    EASING = {"opacity": in_out}
+
+    def test_hold(self, circle_state, circle_state_2):
+        single = hold(circle_state, at=0.5, hold_duration=0)
+        assert [k.time for k in single] == [0.5]
+        several = hold(
+            [circle_state, circle_state_2], at=[0.2, 0.8], hold_duration=0, easing=self.EASING
+        )
+        assert [k.time for k in several] == [0.2, 0.8]
+        assert several[0].transition_config.easing_dict == self.EASING
+        VElement().segment(several).get_frame(0.5)
+
+    def test_fade_inout(self, circle_state):
+        (keystates,) = fade_inout(
+            circle_state, center_t=0.5, hold_duration=0, fade_duration=0.25, easing=self.EASING
+        )
+        assert [k.time for k in keystates] == [0.25, 0.5, 0.75]
+        assert keystates[1].transition_config.easing_dict == self.EASING
+        element = VElement().segment(keystates)
+        assert element.get_frame(0.5).opacity == circle_state.opacity
+        assert element.get_frame(0.75).opacity == 0
+
+    def test_slide_hold_slide(self, circle_state):
+        (keystates,) = slide_hold_slide(
+            circle_state, t_start=0.0, t_end=1.0, slide_duration=0.5, exit_easing_dict={"pos": in_out}
+        )
+        assert [k.time for k in keystates] == [0.0, 0.5, 1.0]
+        assert keystates[1].transition_config.easing_dict == {"pos": in_out}
+        VElement().segment(keystates).get_frame(0.5)
 
 
 class TestHold:

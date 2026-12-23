@@ -4,11 +4,8 @@ from svan2d.core import (
     configure_logging,
 )
 from svan2d.converter import ConverterType
-from svan2d.velement import (
-    VElement,
-    fade_inout,
-    hold,
-)
+from svan2d.transition.segment import fade_inout, hold
+from svan2d.velement import VElement
 from svan2d.vscene import (
     VScene,
     VSceneExporter,
@@ -192,20 +189,21 @@ def main():
     morph_element = VElement().segment(
         hold(
             states=morph_states,
-            duration=hold_duration,
+            hold_duration=hold_duration,
         )
     )
     scene = scene.add_element(morph_element)
 
-    texts = VElement().segment(
-        fade_inout(
+    texts = [
+        VElement().segment(text_segment)
+        for text_segment in fade_inout(
             morph_name_states,
             hold_duration=hold_duration,
             fade_duration=fade_duration,
         )
-    )
+    ]
 
-    scene = scene.add_element(texts)
+    scene = scene.add_elements(texts)
 
     # Create the exporter
     exporter = VSceneExporter(

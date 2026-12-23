@@ -6,10 +6,8 @@ from svan2d.core import (
     configure_logging,
 )
 from svan2d.converter import ConverterType
-from svan2d.velement import (
-    VElement,
-    hold,
-)
+from svan2d.transition.segment import hold
+from svan2d.velement import VElement
 from svan2d.vscene import (
     VScene,
     VSceneExporter,
@@ -75,7 +73,7 @@ def main():
     states = [s1, s2, s3, s2, s1]
 
     element = VElement(renderer=VertexRenderer()).segment(
-        hold(states=states, duration=1.0 / (3 * len(states)))
+        hold(states=states, hold_duration=1.0 / (3 * len(states)))
     )
 
     scene = scene.add_element(element)

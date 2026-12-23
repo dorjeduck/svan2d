@@ -20,8 +20,9 @@ def test_every_converter_on_the_list_exists():
 
 
 def test_a_converter_can_be_given_by_name():
-    exporter = VSceneExporter(VScene(), converter="cairosvg")
-    assert type(exporter.converter).__name__ == "CairoSvgConverter"
+    pytest.importorskip("resvg_py")
+    exporter = VSceneExporter(VScene(), converter="resvg")
+    assert type(exporter.converter).__name__ == "ResvgSvgConverter"
 
 
 @pytest.mark.skipif(shutil.which("convert") is None, reason="needs ImageMagick")

@@ -125,9 +125,21 @@ def test_a_stroke_without_width_draws_nothing(tmp_path):
     assert_matches_resvg(VElement(state=state), tmp_path)
 
 
+def _installed_font():
+    # For a font that is missing, Skia and resvg each take a different one
+    fonts = skia.FontMgr.RefDefault()
+    installed = {fonts.getFamilyName(i) for i in range(fonts.countFamilies())}
+    for family in ("Helvetica", "DejaVu Sans", "Liberation Sans"):
+        if family in installed:
+            return family
+    pytest.skip("none of the fonts this test knows is installed")
+
+
 @pytest.mark.integration
 def test_text(tmp_path):
-    state = TextState(text="Moon", font_family="Helvetica", font_size=70, fill_gradient=LINEAR)
+    state = TextState(
+        text="Moon", font_family=_installed_font(), font_size=70, fill_gradient=LINEAR
+    )
     assert_matches_resvg(VElement(state=state), tmp_path, share=0.03)
 
 

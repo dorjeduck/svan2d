@@ -7,8 +7,6 @@ from typing import TYPE_CHECKING, Any
 
 import drawsvg as dw
 
-from svan2d.core.point2d import Point2D
-
 from .base import Pattern
 
 if TYPE_CHECKING:
@@ -25,14 +23,16 @@ class CustomPattern(Pattern):
     Args:
         width: Pattern tile width
         height: Pattern tile height
-        content: Tuple of (state, renderer) pairs defining pattern content
+        content: Tuple of (state, renderer) pairs defining pattern content,
+                placed from the tile's lower left corner in the units of
+                width and height
         pattern_units: "userSpaceOnUse" or "objectBoundingBox"
 
     Example:
         from svan2d.primitive import CircleState, CircleRenderer
-        from svan2d.core import Color
+        from svan2d.core import Color, Point2D
         # Custom pattern with circle
-        circle_state = CircleState(x=10, y=10, radius=5, fill_color=Color("red"))
+        circle_state = CircleState(pos=Point2D(10, 10), radius=5, fill_color=Color("red"))
         circle_renderer = CircleRenderer()
         pattern = CustomPattern(
         ...     width=20,
@@ -63,7 +63,8 @@ class CustomPattern(Pattern):
         pattern = dw.Pattern(
             width=self.width,
             height=self.height,
-            pos=Point2D(0, 0),
+            # Y-up, as every pos: the content lies above the tile's lower left corner
+            viewBox=f"0 {-self.height} {self.width} {self.height}",
             patternUnits=self.pattern_units,
             id=pattern_id,
         )

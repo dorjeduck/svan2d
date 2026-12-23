@@ -36,9 +36,8 @@ class PathBandState(ColorState):
     stroke_linecap: StrokeLinecap | str = StrokeLinecap.BUTT
     stroke_linejoin: StrokeLinejoin | str = StrokeLinejoin.MITER
 
-    NON_INTERPOLATABLE_FIELDS = frozenset(
+    NON_INTERPOLATABLE_FIELDS = ColorState.NON_INTERPOLATABLE_FIELDS | frozenset(
         [
-            "NON_INTERPOLATABLE_FIELDS",
             "segments",
             "stroke_opacities",
             "stroke_widths",

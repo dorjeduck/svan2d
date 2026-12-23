@@ -184,9 +184,9 @@ class VertexRenderer(Renderer):
         3. Apply mask to fill via mask attribute
         4. Render strokes separately
         """
-        import random
+        import uuid
 
-        mask_id = f"hole-mask-{random.randint(1000000, 9999999)}"
+        mask_id = f"hole-mask-{uuid.uuid4().hex[:8]}"
         outer_verts = contours.outer.vertices
 
         # Create mask

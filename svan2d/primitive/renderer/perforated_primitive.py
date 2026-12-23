@@ -12,16 +12,7 @@ from svan2d.core.color import Color
 from .base import Renderer
 
 if TYPE_CHECKING:
-    from ..state.perforated.base import (
-        Astroid,
-        Circle,
-        Ellipse,
-        PerforatedVertexState,
-        Polygon,
-        Rectangle,
-        Shape,
-        Star,
-    )
+    from ..state.perforated.base import PerforatedVertexState, Shape
 from svan2d.core.point2d import Point2D
 
 
@@ -177,6 +168,16 @@ class PerforatedPrimitiveRenderer(Renderer):
             shape: Shape object (Circle, Ellipse, Rectangle, etc.)
             clockwise: If True, draw clockwise; if False, draw counter-clockwise
         """
+        from ..state.perforated.base import (
+            Astroid,
+            Circle,
+            Ellipse,
+            Polygon,
+            Rectangle,
+            Square,
+            Star,
+        )
+
         # shape.pos is guaranteed non-None after Shape.__post_init__
         assert shape.pos is not None
         # Convert user-Cartesian pos to SVG coordinates (negate y)
@@ -198,6 +199,11 @@ class PerforatedPrimitiveRenderer(Renderer):
                 shape.height,
                 shape.rotation,
                 clockwise,
+            )
+
+        elif isinstance(shape, Square):
+            self._add_rectangle(
+                path, center, shape.size, shape.size, shape.rotation, clockwise
             )
 
         elif isinstance(shape, Polygon):
@@ -293,20 +299,14 @@ class PerforatedPrimitiveRenderer(Renderer):
         clockwise: bool,
     ):
         """Add an ellipse to path using arc commands"""
-        if clockwise:
-            # Clockwise: start right, go down, left, up, back to right
-            path.M(center.x + rx, center.y)
-            path.A(rx, ry, rotation, 0, 1, center.x, center.y + ry)
-            path.A(rx, ry, rotation, 0, 1, center.x - rx, center.y)
-            path.A(rx, ry, rotation, 0, 1, center.x, center.y - ry)
-            path.A(rx, ry, rotation, 0, 1, center.x + rx, center.y)
-        else:
-            # Counter-clockwise: start right, go up, left, down, back to right
-            path.M(center.x + rx, center.y)
-            path.A(rx, ry, rotation, 0, 0, center.x, center.y - ry)
-            path.A(rx, ry, rotation, 0, 0, center.x - rx, center.y)
-            path.A(rx, ry, rotation, 0, 0, center.x, center.y + ry)
-            path.A(rx, ry, rotation, 0, 0, center.x + rx, center.y)
+        # From one end of the rx axis to the other and back; negate angle for
+        # CCW user convention in SVG Y-down
+        angle_rad = math.radians(-rotation)
+        dx, dy = rx * math.cos(angle_rad), rx * math.sin(angle_rad)
+        sweep_flag = 1 if clockwise else 0
+        path.M(center.x + dx, center.y + dy)
+        path.A(rx, ry, -rotation, 0, sweep_flag, center.x - dx, center.y - dy)
+        path.A(rx, ry, -rotation, 0, sweep_flag, center.x + dx, center.y + dy)
         path.Z()
 
     def _add_polygon(

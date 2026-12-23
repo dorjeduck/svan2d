@@ -60,7 +60,8 @@ class DotsPattern(Pattern):
         pattern = dw.Pattern(
             width=self.spacing,
             height=self.spacing,
-            pos=Point2D(0, 0),
+            # Y-up, as every pos: the content lies above the tile's lower left corner
+            viewBox=f"0 {-self.spacing} {self.spacing} {self.spacing}",
             patternUnits="userSpaceOnUse",
             id=pattern_id,
         )
@@ -68,8 +69,7 @@ class DotsPattern(Pattern):
         # Add background if specified
         if self.background and not self.background.is_none():
             bg_state = RectangleState(
-                x=self.spacing / 2,
-                y=self.spacing / 2,
+                pos=Point2D(self.spacing / 2, self.spacing / 2),
                 width=self.spacing,
                 height=self.spacing,
                 fill_color=self.background,
@@ -79,8 +79,7 @@ class DotsPattern(Pattern):
 
         # Add dot in center
         dot_state = CircleState(
-            x=self.spacing / 2,
-            y=self.spacing / 2,
+            pos=Point2D(self.spacing / 2, self.spacing / 2),
             radius=self.dot_radius,
             fill_color=self.dot_color,
         )

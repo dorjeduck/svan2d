@@ -39,18 +39,18 @@ def scatter(
     if not states:
         return []
 
-    if seed is not None:
-        random.seed(seed)
+    # Without a seed the caller's own random numbers, seeded or not
+    rng = random.Random(seed) if seed is not None else random
 
     result = []
     for state in states:
-        x = random.uniform(*x_range)
-        y = random.uniform(*y_range)
+        x = rng.uniform(*x_range)
+        y = rng.uniform(*y_range)
 
         if alignment == ElementAlignment.PRESERVE:
             element_angle = state.rotation
         elif alignment == ElementAlignment.LAYOUT:
-            element_angle = random.randint(0, 360) + element_rotation_offset
+            element_angle = rng.randint(0, 360) + element_rotation_offset
         elif alignment == ElementAlignment.UPRIGHT:
             element_angle = 0
         else:

@@ -55,34 +55,24 @@ class StripesPattern(Pattern):
         pattern = dw.Pattern(
             width=tile_size,
             height=tile_size,
-            pos=Point2D(0, 0),
+            # Y-up, as every pos: the content lies above the tile's lower left corner
+            viewBox=f"0 {-tile_size} {tile_size} {tile_size}",
             patternUnits="userSpaceOnUse",
+            patternTransform=f"rotate({-self.angle})",
             id=pattern_id,
         )
 
         renderer = RectangleRenderer()
 
-        # First stripe
-        stripe1_state = RectangleState(
-            x=0,
-            y=tile_size / 2,
-            width=self.stripe_width,
-            height=tile_size,
-            fill_color=self.color1,
-            rotation=self.angle,
-        )
-        pattern.append(renderer.render(stripe1_state, drawing))
-
-        # Second stripe
-        stripe2_state = RectangleState(
-            x=self.stripe_width,
-            y=tile_size / 2,
-            width=self.stripe_width,
-            height=tile_size,
-            fill_color=self.color2,
-            rotation=self.angle,
-        )
-        pattern.append(renderer.render(stripe2_state, drawing))
+        # Two horizontal stripes, turned with the whole pattern
+        for i, color in enumerate((self.color1, self.color2)):
+            stripe_state = RectangleState(
+                pos=Point2D(tile_size / 2, (i + 0.5) * self.stripe_width),
+                width=tile_size,
+                height=self.stripe_width,
+                fill_color=color,
+            )
+            pattern.append(renderer.render(stripe_state, drawing))
 
         return pattern
 

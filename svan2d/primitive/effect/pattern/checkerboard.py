@@ -53,7 +53,8 @@ class CheckerboardPattern(Pattern):
         pattern = dw.Pattern(
             width=tile_size,
             height=tile_size,
-            pos=Point2D(0, 0),
+            # Y-up, as every pos: the content lies above the tile's lower left corner
+            viewBox=f"0 {-tile_size} {tile_size} {tile_size}",
             patternUnits="userSpaceOnUse",
             id=pattern_id,
         )

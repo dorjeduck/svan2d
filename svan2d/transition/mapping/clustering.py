@@ -180,9 +180,8 @@ class ClusteringMapper(Mapper):
         if k >= len(positions):
             return list(range(len(positions)))
 
-        random.seed(self.random_seed)
-
-        indices = random.sample(range(len(positions)), k)
+        rng = random.Random(self.random_seed)
+        indices = rng.sample(range(len(positions)), k)
         centroids = [positions[i] for i in indices]
 
         assignments = [0] * len(positions)

@@ -54,7 +54,7 @@ class PerforatedVertexState(VertexState):
     holes_stroke_width: float | None = None
 
     # Mark vertex loops as non-interpolatable (structural field)
-    NON_INTERPOLATABLE_FIELDS = frozenset(["holes", "NON_INTERPOLATABLE_FIELDS"])
+    NON_INTERPOLATABLE_FIELDS = VertexState.NON_INTERPOLATABLE_FIELDS | {"holes"}
 
     def __post_init__(self):
         super().__post_init__()
@@ -121,7 +121,8 @@ class PerforatedVertexState(VertexState):
 
         # shape.pos is guaranteed non-None after Shape.__post_init__
         assert shape.pos is not None
-        center = shape.pos
+        # Vertices are in SVG coordinates (Y-down), pos is Y-up
+        center = Point2D(shape.pos.x, -shape.pos.y)
 
         if isinstance(shape, Circle):
             return VertexCircle(
@@ -140,10 +141,10 @@ class PerforatedVertexState(VertexState):
             if shape.rotation != 0:
                 # Rotate around the shape's center by translating to origin, rotating, translating back
                 translated = [
-                    Point2D(v.x - shape.x, v.y - shape.y) for v in loop.vertices
+                    Point2D(v.x - center.x, v.y - center.y) for v in loop.vertices
                 ]
                 rotated = rotate_vertices(translated, shape.rotation)
-                final = [Point2D(v.x + shape.x, v.y + shape.y) for v in rotated]
+                final = [Point2D(v.x + center.x, v.y + center.y) for v in rotated]
                 return VertexLoop(final, closed=True)
             return loop
 
@@ -157,10 +158,10 @@ class PerforatedVertexState(VertexState):
             if shape.rotation != 0:
                 # Rotate around the shape's center by translating to origin, rotating, translating back
                 translated = [
-                    Point2D(v.x - shape.x, v.y - shape.y) for v in loop.vertices
+                    Point2D(v.x - center.x, v.y - center.y) for v in loop.vertices
                 ]
                 rotated = rotate_vertices(translated, shape.rotation)
-                final = [Point2D(v.x + shape.x, v.y + shape.y) for v in rotated]
+                final = [Point2D(v.x + center.x, v.y + center.y) for v in rotated]
                 return VertexLoop(final, closed=True)
             return loop
 
@@ -173,10 +174,10 @@ class PerforatedVertexState(VertexState):
             if shape.rotation != 0:
                 # Rotate around the shape's center by translating to origin, rotating, translating back
                 translated = [
-                    Point2D(v.x - shape.x, v.y - shape.y) for v in loop.vertices
+                    Point2D(v.x - center.x, v.y - center.y) for v in loop.vertices
                 ]
                 rotated = rotate_vertices(translated, shape.rotation)
-                final = [Point2D(v.x + shape.x, v.y + shape.y) for v in rotated]
+                final = [Point2D(v.x + center.x, v.y + center.y) for v in rotated]
                 return VertexLoop(final, closed=True)
             return loop
 
@@ -200,10 +201,10 @@ class PerforatedVertexState(VertexState):
             if shape.rotation != 0:
                 # Rotate around the shape's center by translating to origin, rotating, translating back
                 translated = [
-                    Point2D(v.x - shape.x, v.y - shape.y) for v in loop.vertices
+                    Point2D(v.x - center.x, v.y - center.y) for v in loop.vertices
                 ]
                 rotated = rotate_vertices(translated, shape.rotation)
-                final = [Point2D(v.x + shape.x, v.y + shape.y) for v in rotated]
+                final = [Point2D(v.x + center.x, v.y + center.y) for v in rotated]
                 return VertexLoop(final, closed=True)
             return loop
 
@@ -218,10 +219,10 @@ class PerforatedVertexState(VertexState):
             if shape.rotation != 0:
                 # Rotate around the shape's center by translating to origin, rotating, translating back
                 translated = [
-                    Point2D(v.x - shape.x, v.y - shape.y) for v in loop.vertices
+                    Point2D(v.x - center.x, v.y - center.y) for v in loop.vertices
                 ]
                 rotated = rotate_vertices(translated, shape.rotation)
-                final = [Point2D(v.x + shape.x, v.y + shape.y) for v in rotated]
+                final = [Point2D(v.x + center.x, v.y + center.y) for v in rotated]
                 return VertexLoop(final, closed=True)
             return loop
 

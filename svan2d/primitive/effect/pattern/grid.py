@@ -55,7 +55,8 @@ class GridPattern(Pattern):
         pattern = dw.Pattern(
             width=self.spacing,
             height=self.spacing,
-            pos=Point2D(0, 0),
+            # Y-up, as every pos: the content lies above the tile's lower left corner
+            viewBox=f"0 {-self.spacing} {self.spacing} {self.spacing}",
             patternUnits="userSpaceOnUse",
             id=pattern_id,
         )
@@ -65,8 +66,7 @@ class GridPattern(Pattern):
         # Add background if specified
         if self.background and not self.background.is_none():
             bg_state = RectangleState(
-                x=self.spacing / 2,
-                y=self.spacing / 2,
+                pos=Point2D(self.spacing / 2, self.spacing / 2),
                 width=self.spacing,
                 height=self.spacing,
                 fill_color=self.background,
@@ -75,8 +75,7 @@ class GridPattern(Pattern):
 
         # Add vertical line
         vline_state = RectangleState(
-            x=self.line_width / 2,
-            y=self.spacing / 2,
+            pos=Point2D(self.line_width / 2, self.spacing / 2),
             width=self.line_width,
             height=self.spacing,
             fill_color=self.line_color,
@@ -85,8 +84,7 @@ class GridPattern(Pattern):
 
         # Add horizontal line
         hline_state = RectangleState(
-            x=self.spacing / 2,
-            y=self.line_width / 2,
+            pos=Point2D(self.spacing / 2, self.line_width / 2),
             width=self.spacing,
             height=self.line_width,
             fill_color=self.line_color,

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from abc import ABC
 from dataclasses import Field, dataclass, field, replace
-from typing import TYPE_CHECKING, Any, TypeVar
+from typing import TYPE_CHECKING, Any, ClassVar, TypeVar
 
 from svan2d.core.color import Color
 from svan2d.core.point2d import Point2D
@@ -61,9 +61,7 @@ class State(ABC):
     is_final: bool = field(default=False, compare=False)
 
     # Attributes that should not be interpolated (structural/configuration attributes)
-    NON_INTERPOLATABLE_FIELDS: frozenset[str] = frozenset(
-        ["NON_INTERPOLATABLE_FIELDS", "y_up"]
-    )
+    NON_INTERPOLATABLE_FIELDS: ClassVar[frozenset[str]] = frozenset(["y_up"])
 
     # Subclasses can override is_angle() to mark additional fields as angles,
     # which enables shortest-path interpolation for those fields.

@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 from svan2d.primitive.registry import renderer
+from svan2d.primitive.renderer.point import PointRenderer
 from svan2d.primitive.vertex.vertex_contours import VertexContours
 from svan2d.primitive.vertex.vertex_point import VertexPoint
 from svan2d.core.point2d import Point2D
@@ -10,7 +11,7 @@ from svan2d.core.point2d import Point2D
 from .base_vertex import VertexState
 
 
-@renderer("svan2d.primitive.renderer.point.PointRenderer")
+@renderer(PointRenderer)
 @dataclass(frozen=True)
 class PointState(VertexState):
     """A degenerate state representing a single point
@@ -49,14 +50,10 @@ class PointState(VertexState):
         x: X coordinate of the point
         y: Y coordinate of the point
         opacity: Opacity at the point (0.0 = fade out, 1.0 = visible until end)
-        num_vertices: Number of vertices in degenerate loop (default 128 to match other shapes)
     """
-
-    num_vertices: int = (
-        128  # Number of vertices (all at same location, matches other shapes)
-    )
 
     def _generate_contours(self) -> VertexContours:
         """Generate degenerate contour (all vertices at same point)"""
-        point = VertexPoint(center=Point2D(), num_vertices=self.num_vertices)
+        assert self._num_vertices is not None
+        point = VertexPoint(center=Point2D(), num_vertices=self._num_vertices)
         return VertexContours(outer=point, holes=None)

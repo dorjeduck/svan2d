@@ -82,10 +82,6 @@ class InterpolationEngine:
         for field in fields(start_state):
             field_name = field.name
 
-            # Skip class-level constants (not real instance fields)
-            if field_name == "NON_INTERPOLATABLE_FIELDS":
-                continue
-
             # Cache marker — never participates in interpolation; final value is
             # forced by create_eased_state.
             if field_name == "is_final":

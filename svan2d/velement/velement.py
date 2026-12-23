@@ -7,18 +7,18 @@ from typing import TYPE_CHECKING, Callable
 
 import drawsvg as dw
 
+from svan2d.core.point2d import Point2D, Points2D
 from svan2d.primitive import (
     Renderer,
     State,
     get_renderer_instance_for_state,
 )
-from svan2d.core.point2d import Point2D, Points2D
 from svan2d.velement.base_velement import _UNSET, BaseVElement, _Unset
-from svan2d.velement.builder import BuilderState, KeystateTuple, KeystateBuilder
+from svan2d.velement.builder import BuilderState, KeystateBuilder, KeystateTuple
 from svan2d.velement.keystate import KeyState
 from svan2d.velement.keystate_parser import AttributeKeyStatesDict
-from svan2d.velement.transition import EasingFunction
 from svan2d.velement.state_interpolator import StateInterpolator
+from svan2d.velement.transition import EasingFunction
 from svan2d.velement.vertex_alignment import VertexAligner
 
 if TYPE_CHECKING:

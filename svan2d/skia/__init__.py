@@ -17,8 +17,8 @@ Custom state classes may override State.get_skia_renderer_class(); individual
 elements may pass skia_renderer=... to VElement.
 """
 
-from svan2d.skia.base import SkiaRenderer, SkiaContext, SkiaUnsupported
-from svan2d.primitive.registry import skia_renderer, get_skia_renderer_for_state
+from svan2d.primitive.registry import get_skia_renderer_for_state, skia_renderer
+from svan2d.skia.base import SkiaContext, SkiaRenderer, SkiaUnsupported
 from svan2d.skia.support import check_scene
 
 __all__ = [

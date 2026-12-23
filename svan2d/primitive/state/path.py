@@ -3,11 +3,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum
 
+from svan2d.core.color import Color
+from svan2d.path.svg_path import SVGPath
 from svan2d.primitive.registry import renderer, skia_renderer
 from svan2d.primitive.renderer.path import PathRenderer
 from svan2d.primitive.state.base_color import ColorState
-from svan2d.core.color import Color
-from svan2d.path.svg_path import SVGPath
 
 
 class MorphMethod(StrEnum):

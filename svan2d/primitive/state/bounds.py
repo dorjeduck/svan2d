@@ -7,9 +7,9 @@ from __future__ import annotations
 
 import math
 
+from svan2d.core.point2d import Point2D
 from svan2d.primitive.state.base import State
 from svan2d.primitive.state.base_vertex import VertexState
-from svan2d.core.point2d import Point2D
 
 
 def state_bounds(state: State) -> tuple[float, float, float, float] | None:

@@ -7,8 +7,8 @@ Safely reloads Python animation modules with proper cleanup.
 import importlib.util
 import sys
 import traceback
-from pathlib import Path
 from collections.abc import Callable
+from pathlib import Path
 
 from svan2d.vscene import VScene
 

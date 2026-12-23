@@ -2,9 +2,9 @@
 
 import asyncio
 import tempfile
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
-from collections.abc import Callable
 
 from svan2d.converter.converter_type import ConverterType
 from svan2d.core.logger import get_logger

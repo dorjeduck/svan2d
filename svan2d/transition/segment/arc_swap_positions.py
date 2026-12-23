@@ -1,8 +1,8 @@
 """Swap positions segment functions (multi-element)."""
 
 import math
-from dataclasses import replace
 from collections.abc import Callable
+from dataclasses import replace
 
 from svan2d.primitive.state.base import State
 from svan2d.transition.curve.arc import arc_clockwise, arc_counterclockwise

@@ -3,10 +3,10 @@
 from dataclasses import fields
 from typing import Any
 
-from svan2d.primitive.state.base import State
 from svan2d.core.color import Color
 from svan2d.core.point2d import Point2D
 from svan2d.core.scalar_functions import angle, lerp, step
+from svan2d.primitive.state.base import State
 
 # Type alias for easing result - can be scalar (normal) or tuple (2D easing)
 EasedT = float | tuple[float, float]

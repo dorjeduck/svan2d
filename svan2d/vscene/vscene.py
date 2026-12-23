@@ -13,7 +13,6 @@ from typing import (
 import drawsvg as dw
 
 from svan2d.config import ConfigKey, get_config
-from svan2d.velement.base_velement import _UNSET, _Unset
 from svan2d.core import Color, get_logger
 from svan2d.core.enums import Origin
 from svan2d.core.point2d import Point2D
@@ -23,8 +22,8 @@ from svan2d.transition.pause import (
     local_pause_t,
     pause_opacity,
 )
-from svan2d.vscene import camera as camera_mod
-from svan2d.vscene import rendering as rendering_mod
+from svan2d.velement.base_velement import _UNSET, _Unset
+from svan2d.vscene import camera as camera_mod, rendering as rendering_mod
 
 # Type alias for easing function
 EasingFunc: TypeAlias = Callable[[float], float]

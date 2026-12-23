@@ -7,9 +7,9 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
-from svan2d.primitive.registry import renderer, skia_renderer
-from svan2d.primitive.renderer.image import ImageRenderer, ImageFitMode
 from svan2d.core.color import Color
+from svan2d.primitive.registry import renderer, skia_renderer
+from svan2d.primitive.renderer.image import ImageFitMode, ImageRenderer
 
 from .base import State
 

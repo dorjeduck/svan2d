@@ -8,7 +8,6 @@ if TYPE_CHECKING:
 
 import drawsvg as dw
 
-
 # Tags whose glyph/pixel orientation must stay upright: a plain Y-flip would
 # mirror them. Geometry tags (path, line, polygon, circle, …) must flip.
 _ORIENTATION_TAGS = ("text", "image")

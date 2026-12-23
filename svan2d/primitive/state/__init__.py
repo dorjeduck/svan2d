@@ -16,13 +16,13 @@ from .cross import CrossState
 from .ellipse import EllipseState
 from .flower import FlowerState
 from .heart import HeartState
-from .image import ImageState, ImageFitMode
+from .image import ImageFitMode, ImageState
 from .infinity import InfinityState
 from .line import LineState
 from .number import NumberFormat, NumberState, Rounding
 from .path import PathState
-from .path_band import PathBandState
 from .path_and_text_variants import PathAndTextVariantsState
+from .path_band import PathBandState
 from .path_text import PathTextState
 from .path_variants import PathVariantsState
 from .perforated import (

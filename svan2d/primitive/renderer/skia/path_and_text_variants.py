@@ -16,7 +16,11 @@ from typing import Any
 import skia
 
 from svan2d.path.svg_path import SVGPath
-from svan2d.primitive.renderer.skia._common import _svgpath_to_skia, draw_line, svg_whitespace
+from svan2d.primitive.renderer.skia._common import (
+    _svgpath_to_skia,
+    draw_line,
+    svg_whitespace,
+)
 from svan2d.skia.base import SkiaContext, SkiaRenderer, skia_color, smooth_font
 
 

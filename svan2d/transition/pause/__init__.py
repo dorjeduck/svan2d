@@ -11,11 +11,11 @@ other when added or removed (only motion absorbs the squeeze). The constraint
 """
 
 from svan2d.transition.pause.pause_descriptor import PauseDescriptor
-from svan2d.transition.pause.pause_fraction_error import PauseFractionError
 from svan2d.transition.pause.pause_easing import build_pause_easing
+from svan2d.transition.pause.pause_fraction_error import PauseFractionError
 from svan2d.transition.pause.pause_opacity import (
-    pause_opacity,
     local_pause_t,
+    pause_opacity,
 )
 
 __all__ = [

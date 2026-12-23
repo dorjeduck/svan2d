@@ -7,8 +7,9 @@ from typing import TYPE_CHECKING
 
 import drawsvg as dw
 
-from .base import Pattern
 from svan2d.core.point2d import Point2D
+
+from .base import Pattern
 
 if TYPE_CHECKING:
     from svan2d.core.color import Color

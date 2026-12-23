@@ -7,12 +7,11 @@ import subprocess
 import tempfile
 import time
 import uuid
+from collections.abc import Callable, Generator
 from dataclasses import dataclass
-from importlib import import_module
 from datetime import datetime
+from importlib import import_module
 from pathlib import Path
-from collections.abc import Generator
-from collections.abc import Callable
 
 from svan2d.converter.converter_type import ConverterType
 from svan2d.core.logger import get_logger

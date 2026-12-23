@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from svan2d.core.point2d import Point2D
 from svan2d.primitive.registry import renderer, skia_renderer
 from svan2d.primitive.renderer.astroid import AstroidRenderer
 from svan2d.primitive.vertex import VertexAstroid, VertexContours
-from svan2d.core.point2d import Point2D
 
 from .base_vertex import VertexState
 

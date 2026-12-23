@@ -5,12 +5,12 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
+from svan2d.core.color import Color
+from svan2d.core.point2d import Point2D
 from svan2d.primitive.registry import renderer
 from svan2d.primitive.state.base_vertex import VertexState
 from svan2d.primitive.state.state_collection import StateCollectionState
 from svan2d.primitive.vertex.vertex_contours import VertexContours
-from svan2d.core.color import Color
-from svan2d.core.point2d import Point2D
 
 from .contour_classifier import classify_contours
 from .glyph_extractor import FONTTOOLS_AVAILABLE, extract_glyph_outline, load_font

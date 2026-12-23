@@ -11,8 +11,8 @@ from svan2d.primitive.state.base import State
 from svan2d.velement.base_velement import _UNSET, BaseVElement, _Unset
 from svan2d.velement.builder import BuilderState, KeystateBuilder, KeystateTuple
 from svan2d.velement.keystate_parser import AttributeKeyStatesDict
-from svan2d.velement.transition import EasingFunction
 from svan2d.velement.state_interpolator import StateInterpolator
+from svan2d.velement.transition import EasingFunction
 
 if TYPE_CHECKING:
     from .velement import VElement

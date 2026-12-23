@@ -6,10 +6,10 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any
 
-from svan2d.primitive.state.base_vertex import VertexState
-from svan2d.primitive.vertex import VertexContours, VertexLoop
 from svan2d.core.color import Color
 from svan2d.core.point2d import Point2D
+from svan2d.primitive.state.base_vertex import VertexState
+from svan2d.primitive.vertex import VertexContours, VertexLoop
 
 # ============================================================================
 # Base Perforated State Class

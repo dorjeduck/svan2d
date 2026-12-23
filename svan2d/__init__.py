@@ -9,40 +9,85 @@ Re-exports commonly used symbols for convenient flat imports::
 
 # --- Namespace modules (imported as submodules, not flattened) ---
 from svan2d import layout
-from svan2d.transition import curve, easing
-from svan2d.transition.easing import easing2D
-
-# --- Core ---
-from svan2d.core import Color, Em, Point2D, configure_logging, get_logger
 
 # --- Converter ---
 from svan2d.converter import ConverterType
 
-# --- VElement ---
-from svan2d.velement import (
-    KeyState,
-    MorphingConfig,
-    TransitionConfig,
-    VElement,
-    VElementGroup,
-    VElementGroupState,
+# --- Core ---
+from svan2d.core import Color, Em, Point2D, configure_logging, get_logger
+from svan2d.primitive.effect.filter import (
+    BlendFilter,
+    ColorMatrixFilter,
+    CompositeFilter,
+    CompositeFilterPrimitive,
+    ConvolveMatrixFilter,
+    DisplacementMapFilter,
+    DropShadowFilter,
+    Filter,
+    FloodFilter,
+    GaussianBlurFilter,
+    ImageFilter,
+    MergeNodeFilter,
+    MorphologyFilter,
+    OffsetFilter,
+    TileFilter,
+    TurbulenceFilter,
 )
-from svan2d.transition.segment import bounce, crossfade, fade_inout, hold, linspace
 
-# --- VScene ---
-from svan2d.vscene import (
-    CameraState,
-    VScene,
-    VSceneComposite,
-    VSceneExporter,
-    VSceneSequence,
+# Effects - Gradients
+from svan2d.primitive.effect.gradient import (
+    Gradient,
+    GradientStop,
+    LinearGradient,
+    RadialGradient,
+)
+
+# Effects - Patterns
+from svan2d.primitive.effect.pattern import (
+    CheckerboardPattern,
+    CustomPattern,
+    DotsPattern,
+    GridPattern,
+    Pattern,
+    StripesPattern,
 )
 
 # --- Primitive: states, renderers, effects ---
 # States (from svan2d.primitive.state)
-
 from svan2d.primitive.registry import renderer
 
+# Renderers (from svan2d.primitive.renderer)
+from svan2d.primitive.renderer import (
+    ArcRenderer,
+    ArrowRenderer,
+    AstroidRenderer,
+    CircleRenderer,
+    CircleTextRenderer,
+    CrossRenderer,
+    EllipseRenderer,
+    HeartRenderer,
+    InfinityRenderer,
+    NumberRenderer,
+    PathAndTextVariantsRenderer,
+    PathRenderer,
+    PathTextRenderer,
+    PerforatedPrimitiveRenderer,
+    PointRenderer,
+    PolygonRenderer,
+    PolyRingRenderer,
+    RawSvgRenderer,
+    RectangleRenderer,
+    Renderer,
+    RingRenderer,
+    SpiralRenderer,
+    SquareRenderer,
+    SquareRingRenderer,
+    StateCollectionRenderer,
+    TextRenderer,
+    TriangleRenderer,
+    VertexRenderer,
+    WaveRenderer,
+)
 from svan2d.primitive.state import (
     ArcState,
     ArrowState,
@@ -69,8 +114,8 @@ from svan2d.primitive.state import (
     PerforatedTriangleState,
     PerforatedVertexState,
     PointState,
-    PolyRingState,
     PolygonState,
+    PolyRingState,
     RadialSegmentsState,
     RawSvgState,
     RectangleState,
@@ -102,39 +147,6 @@ from svan2d.primitive.state.perforated import (
     Star,
 )
 
-# Renderers (from svan2d.primitive.renderer)
-from svan2d.primitive.renderer import (
-    ArcRenderer,
-    ArrowRenderer,
-    AstroidRenderer,
-    CircleRenderer,
-    CircleTextRenderer,
-    CrossRenderer,
-    EllipseRenderer,
-    HeartRenderer,
-    InfinityRenderer,
-    NumberRenderer,
-    PathAndTextVariantsRenderer,
-    PathRenderer,
-    PathTextRenderer,
-    PerforatedPrimitiveRenderer,
-    PointRenderer,
-    PolyRingRenderer,
-    PolygonRenderer,
-    RawSvgRenderer,
-    RectangleRenderer,
-    Renderer,
-    RingRenderer,
-    SpiralRenderer,
-    SquareRenderer,
-    SquareRingRenderer,
-    StateCollectionRenderer,
-    TextRenderer,
-    TriangleRenderer,
-    VertexRenderer,
-    WaveRenderer,
-)
-
 # Vertex geometry
 from svan2d.primitive.vertex import (
     VertexCircle,
@@ -145,46 +157,31 @@ from svan2d.primitive.vertex import (
     VertexPolygon,
     VertexRectangle,
 )
-
-# Effects - Gradients
-from svan2d.primitive.effect.gradient import (
-    Gradient,
-    GradientStop,
-    LinearGradient,
-    RadialGradient,
-)
-
-# Effects - Patterns
-from svan2d.primitive.effect.pattern import (
-    CheckerboardPattern,
-    CustomPattern,
-    DotsPattern,
-    GridPattern,
-    Pattern,
-    StripesPattern,
-)
+from svan2d.transition import curve, easing
+from svan2d.transition.easing import easing2D
+from svan2d.transition.segment import bounce, crossfade, fade_inout, hold, linspace
 
 # Effects - Filters
 from svan2d.utils.schedule import OverlapMode, WeightedSchedule
 from svan2d.utils.stagger_schedule import StaggerDirection, StaggerSchedule
 
-from svan2d.primitive.effect.filter import (
-    BlendFilter,
-    ColorMatrixFilter,
-    CompositeFilter,
-    CompositeFilterPrimitive,
-    ConvolveMatrixFilter,
-    DisplacementMapFilter,
-    DropShadowFilter,
-    Filter,
-    FloodFilter,
-    GaussianBlurFilter,
-    ImageFilter,
-    MergeNodeFilter,
-    MorphologyFilter,
-    OffsetFilter,
-    TileFilter,
-    TurbulenceFilter,
+# --- VElement ---
+from svan2d.velement import (
+    KeyState,
+    MorphingConfig,
+    TransitionConfig,
+    VElement,
+    VElementGroup,
+    VElementGroupState,
+)
+
+# --- VScene ---
+from svan2d.vscene import (
+    CameraState,
+    VScene,
+    VSceneComposite,
+    VSceneExporter,
+    VSceneSequence,
 )
 
 __version__ = "0.5.0-alpha"

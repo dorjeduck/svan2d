@@ -19,9 +19,9 @@ from typing import TYPE_CHECKING
 import skia
 
 from svan2d.core.enums import Origin
+from svan2d.primitive.registry import get_skia_renderer_for_state
 from svan2d.skia.base import SkiaContext, skia_color
 from svan2d.skia.clipping import clip_states_of, draw_clipped, mask_states_of
-from svan2d.primitive.registry import get_skia_renderer_for_state
 from svan2d.transition.pause import local_pause_t, pause_opacity
 from svan2d.transition.scene.base import RenderContext
 from svan2d.transition.scene.registry import get_skia_transition

@@ -1,6 +1,7 @@
 """Convert SVG arc commands to cubic Bezier curves"""
 
 from math import acos, ceil, cos, hypot, pi, radians, sin, sqrt, tan
+
 from svan2d.core.point2d import Point2D
 
 from .commands import CubicBezier

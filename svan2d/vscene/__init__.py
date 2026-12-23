@@ -8,8 +8,9 @@ VScene manages elements and renders frames for animation:
 - CameraState: State for animated scene-level camera transforms
 """
 
-from .camera_state import CameraState
 from svan2d.core.enums import Origin
+
+from .camera_state import CameraState
 from .vscene import VScene
 from .vscene_composite import VSceneComposite
 from .vscene_exporter import VSceneExporter

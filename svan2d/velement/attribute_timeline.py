@@ -5,8 +5,8 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
-from svan2d.primitive.state.base import State
 from svan2d.core.scalar_functions import lerp
+from svan2d.primitive.state.base import State
 
 if TYPE_CHECKING:
     from svan2d.transition.easing_resolver import EasingResolver

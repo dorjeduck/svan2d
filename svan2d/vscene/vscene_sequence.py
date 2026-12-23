@@ -12,8 +12,8 @@ from typing import TYPE_CHECKING
 import drawsvg as dw
 
 from svan2d.core import get_logger
-from svan2d.transition.scene.base import RenderContext, SceneTransition
 from svan2d.core.enums import Origin
+from svan2d.transition.scene.base import RenderContext, SceneTransition
 
 if TYPE_CHECKING:
     from svan2d.vscene import VScene

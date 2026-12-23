@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 from collections.abc import Callable
+from dataclasses import dataclass, field
 
+from svan2d.core.color import Color
 from svan2d.primitive.registry import renderer, skia_renderer
 from svan2d.primitive.renderer.radial_segments import RadialSegmentsRenderer
 from svan2d.primitive.state.base_color import ColorState
-from svan2d.core.color import Color
 
 from .base import State
 

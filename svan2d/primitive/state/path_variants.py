@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+
+from svan2d.core.color import Color
 from svan2d.primitive.registry import renderer
 from svan2d.primitive.renderer.path_variants import PathVariantsRenderer
 from svan2d.primitive.state.base_color import ColorState
-from svan2d.core.color import Color
 
 
 @renderer(PathVariantsRenderer)

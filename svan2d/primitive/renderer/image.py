@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
-from enum import StrEnum
 import io
 import logging
 import random
+from enum import StrEnum
 from typing import TYPE_CHECKING
 
 import drawsvg as dw
 from PIL import Image
 
 from .base import Renderer
+
 
 class ImageFitMode(StrEnum):
     """
@@ -34,7 +35,7 @@ class ImageFitMode(StrEnum):
     RANDOM_CROP = "random_crop"
 
 if TYPE_CHECKING:
-    from ..state.image import  ImageState
+    from ..state.image import ImageState
 
 
 class ImageRenderer(Renderer):

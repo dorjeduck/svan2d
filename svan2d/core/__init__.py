@@ -9,28 +9,28 @@ Provides fundamental types and utilities:
   gaussian_smooth, gaussian_smooth_2d
 """
 
-from .color import Color, ColorSpace, ColorTuple,color_to_oklab, oklab_to_color
+from .color import Color, ColorSpace, ColorTuple, color_to_oklab, oklab_to_color
 from .em import Em, letter_spacing_px, scale_letter_spacing
 from .enums import Origin
 from .logger import (
     configure_logging,
     get_logger,
 )
-from .point2d import Point2D, Points2D
 from .mutable_point2d import (
     MutablePoint2D,
     MutablePoint2DPool,
     get_pooled_point,
     reset_point_pool,
 )
+from .point2d import Point2D, Points2D
 from .scalar_functions import (
     angle,
     circular_midpoint,
+    gaussian_smooth,
+    gaussian_smooth_2d,
     inbetween,
     lerp,
     log_lerp,
-    gaussian_smooth,
-    gaussian_smooth_2d,
     step,
 )
 from .splines import catmull_rom_2d, densify_catmull_rom

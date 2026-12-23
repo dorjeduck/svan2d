@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from svan2d.core.point2d import Point2D
 from svan2d.primitive.registry import renderer
 from svan2d.primitive.renderer.square_ring import SquareRingRenderer
 from svan2d.primitive.vertex import VertexContours, VertexSquare, rotate_vertices
-from svan2d.core.point2d import Point2D
 
 from .base_vertex import VertexState
 

@@ -10,7 +10,6 @@ from svan2d.primitive.renderer.path_band import PathBandRenderer
 from svan2d.primitive.state.base_color import ColorState
 from svan2d.primitive.state.path import StrokeLinecap, StrokeLinejoin
 
-
 Segment = tuple[Point2D, Point2D]
 
 

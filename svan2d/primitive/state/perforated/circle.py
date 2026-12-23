@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from svan2d.primitive.vertex import VertexCircle, VertexLoop
 from svan2d.core.point2d import Point2D
+from svan2d.primitive.vertex import VertexCircle, VertexLoop
 
 from .base import PerforatedVertexState
 

@@ -1,9 +1,9 @@
-from dataclasses import replace
 from collections.abc import Callable
+from dataclasses import replace
 
 from svan2d import transition
-from svan2d.primitive.state.base import State
 from svan2d.core.point2d import Point2D
+from svan2d.primitive.state.base import State
 from svan2d.transition.segment.slide_effect import SlideEffect
 from svan2d.velement.keystate import KeyState, KeyStates
 from svan2d.velement.transition import TransitionConfig

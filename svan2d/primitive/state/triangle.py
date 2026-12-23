@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+
+from svan2d.core.point2d import Point2D
 from svan2d.primitive.registry import renderer, skia_renderer
 from svan2d.primitive.renderer.triangle import TriangleRenderer
 from svan2d.primitive.vertex import VertexContours
-from svan2d.core.point2d import Point2D
 
 from .base_vertex import VertexState
 

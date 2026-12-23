@@ -3,6 +3,9 @@
 # Import submodules
 from . import effect, renderer, state, vertex
 
+# Import effects
+from .effect import *
+
 # Import registry functions
 from .registry import (
     clear_renderer_cache,
@@ -23,9 +26,6 @@ from .state.perforated import Astroid, Circle, Ellipse, Polygon, Rectangle, Shap
 
 # Import vertex classes
 from .vertex import *
-
-# Import effects
-from .effect import *
 
 __all__ = [
     # Submodules

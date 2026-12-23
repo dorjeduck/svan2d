@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from svan2d.core.color import Color
 from svan2d.primitive.effect import Gradient, Pattern
 from svan2d.primitive.state.base import State
-from svan2d.core.color import Color
 
 
 @dataclass(frozen=True)

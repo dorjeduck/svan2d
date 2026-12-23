@@ -1,7 +1,7 @@
 """Crossfade segment function (multi-element)."""
 
-from dataclasses import replace
 from collections.abc import Callable
+from dataclasses import replace
 
 from svan2d.primitive.state.base import State
 from svan2d.velement.keystate import KeyState

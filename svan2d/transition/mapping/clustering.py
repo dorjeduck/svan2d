@@ -7,8 +7,8 @@ Spatially close items are grouped together for morphing.
 from __future__ import annotations
 
 import random
-from typing import TypeVar
 from collections.abc import Callable
+from typing import TypeVar
 
 from svan2d.core.logger import get_logger
 from svan2d.core.point2d import Point2D

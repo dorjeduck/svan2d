@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from svan2d.core.point2d import Point2D
 from svan2d.primitive.registry import renderer, skia_renderer
 from svan2d.primitive.renderer.circle import CircleRenderer
 from svan2d.primitive.vertex import VertexCircle, VertexContours
-from svan2d.core.point2d import Point2D
 
 from .base import State
 from .base_vertex import VertexState

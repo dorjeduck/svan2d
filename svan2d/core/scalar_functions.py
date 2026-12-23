@@ -2,8 +2,8 @@
 
 import bisect
 import math
-from typing import TypeVar
 from collections.abc import Callable
+from typing import TypeVar
 
 Number = int | float
 T = TypeVar("T")

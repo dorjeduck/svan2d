@@ -3,11 +3,11 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from svan2d.core.point2d import Point2D
 from svan2d.primitive.registry import renderer
 from svan2d.primitive.renderer.heart import HeartRenderer
 from svan2d.primitive.state.base_vertex import VertexState
 from svan2d.primitive.vertex import VertexContours
-from svan2d.core.point2d import Point2D
 
 
 @renderer(HeartRenderer)

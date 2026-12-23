@@ -4,15 +4,15 @@ import logging
 from dataclasses import fields, replace
 from typing import Any, Callable, Iterator
 
+from svan2d.core.color import Color
+from svan2d.core.point2d import Point2D
+from svan2d.core.scalar_functions import lerp
+from svan2d.path import SVGPath
 from svan2d.primitive.effect.filter.base import Filter
 from svan2d.primitive.effect.gradient.base import Gradient
 from svan2d.primitive.effect.pattern.base import Pattern
 from svan2d.primitive.state.base import State
 from svan2d.primitive.vertex.vertex_contours import VertexContours
-from svan2d.core.color import Color
-from svan2d.core.point2d import Point2D
-from svan2d.core.scalar_functions import lerp
-from svan2d.path import SVGPath
 from svan2d.transition.interpolators import (
     NestedStateInterpolator,
     VertexContoursInterpolator,

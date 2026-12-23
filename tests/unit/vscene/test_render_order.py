@@ -172,8 +172,17 @@ def test_group_children_follow_the_asked_time_after_it_settled():
     for t in (0.8, 0.1, 0.9):
         scene.to_drawing(frame_time=t, session=session)
     assert group.get_frame(0.1) == SCENES["group"]().elements[0].get_frame(0.1)
-    group.get_frame(0.7)
-    assert group._last_frame_time == 0.7
+
+
+def test_a_group_draws_its_children_at_the_time_of_its_state():
+    """Whatever it was asked for in between."""
+    group = SCENES["group_there_and_back"]().elements[0]
+    assert isinstance(group, VElementGroup)
+    state = group.get_frame(0.1)
+    group.get_frame(0.4)
+    drawn = group.render_state(state, t=0.1)
+    assert drawn == group.render_at_frame_time(0.1)
+    assert drawn != group.render_at_frame_time(0.4)
 
 
 CLIPPED = replace(START, clip_state=CircleState(radius=5, fill_color=Color("black")))

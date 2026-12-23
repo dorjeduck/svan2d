@@ -103,6 +103,26 @@ class TestDescriptionIsKept:
         element.get_frame(0.3)
         assert element.base_state == A
 
+    def test_a_copy_has_lists_of_its_own(self):
+        shape = VElement(state=SquareState(size=20))
+        element = _element().clip(shape)
+        element.keystate(C, at=1.0).clip_elements.clear()
+        assert element.clip_elements == [shape]
+
+        group = VElementGroup(elements=[element]).clip(shape)
+        changed = group.keystate(VElementGroupState())
+        changed.elements.clear()
+        changed.clip_elements.clear()
+        assert group.elements == [element]
+        assert group.clip_elements == [shape]
+
+    @pytest.mark.parametrize("cls", [VElement, VElementGroup])
+    def test_a_copy_is_of_the_same_class(self, cls):
+        class Own(cls):
+            pass
+
+        assert type(Own().keystate(VElementGroupState())) is Own
+
     def test_an_unfinished_element_can_be_finished_after_the_error(self):
         unfinished = _element().transition(easing=easing.in_quad)
         with pytest.raises(ValueError, match="after the last keystate"):
@@ -134,6 +154,29 @@ class TestTimeline:
         assert list(timeline.keystates) == []
         assert timeline.is_animatable
         assert timeline.state_at(0.5) == replace(A, radius=11)
+
+    @pytest.mark.parametrize("ask", ["svg", "skia"])
+    def test_a_frame_works_out_each_state_once(self, ask):
+        """Also in a group, which asks for more than the state to draw."""
+        times = []
+
+        def noting(state, t):
+            times.append(t)
+            return _double(state, t)
+
+        child = VElement().frame_fn(noting, base_state=A)
+        still = VElementGroupState()
+        group = VElementGroup(elements=[child]).keystates([still, still])
+        scene = VScene(width=100, height=100).add_element(group)
+        for t in (0.2, 0.7):
+            if ask == "svg":
+                scene.to_svg(frame_time=t, log=False)
+            else:
+                pytest.importorskip("skia")
+                from svan2d.skia.scene import render_scene_to_image
+
+                render_scene_to_image(scene, t, 100, 100)
+        assert times == [0.2, 0.7]
 
     def test_time_range_does_not_wait_for_a_frame(self):
         scene = VScene().add_element(VElement().keystates([A, B], between=[0.2, 0.8]))

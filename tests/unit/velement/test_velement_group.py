@@ -92,8 +92,6 @@ class TestGroupEasing:
             .keystate(CircleState(radius=5, pos=Point2D(100, 0)), at=1.0)
         )
         group = VElementGroup(elements=[child], group_easing=easing.in_cubic)
-        group.get_frame(0.5)
-        assert group._last_frame_time == easing.in_cubic(0.5)
         from svan2d.vscene import VScene
 
         svg = VScene(width=200, height=100).add_element(group).to_svg(frame_time=0.5, log=False)

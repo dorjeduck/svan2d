@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from abc import abstractmethod
+import copy
 from dataclasses import dataclass, field, replace
 from typing import (
     TYPE_CHECKING,
@@ -170,7 +170,7 @@ class KeystateBuilder:
     Subclasses must:
     - Initialize self._builder = BuilderState() in __init__
     - Initialize self._compiled = None in __init__
-    - Implement _replace_builder() to return new instance with updated builder
+    - Extend _replace() if they have lists, which a copy must not share
     """
 
     _builder: BuilderState
@@ -186,13 +186,17 @@ class KeystateBuilder:
     def _compile(self) -> Timeline:
         return self._builder.compile()
 
-    @abstractmethod
-    def _replace_builder(self: T, new_builder: BuilderState) -> T:
-        """Return a new instance with the updated builder state.
+    def _replace(self: T, **changes: Any) -> T:
+        """A copy with the given attributes changed, and no timeline yet."""
+        new = copy.copy(self)
+        new._compiled = None
+        for name, value in changes.items():
+            setattr(new, name, value)
+        return new
 
-        Subclasses must implement this to create a copy with the new builder.
-        """
-        ...
+    def _replace_builder(self: T, new_builder: BuilderState) -> T:
+        """A copy with the updated builder state."""
+        return self._replace(_builder=new_builder)
 
     def keystate(
         self: T,

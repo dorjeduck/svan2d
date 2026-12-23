@@ -322,9 +322,8 @@ def _apply_group_transform(canvas, state: "VElementGroupState") -> None:
 
 
 def _draw_group(canvas, group, group_state, frame_time: float, ctx: SkiaContext) -> None:
-    # The children run on the group's own time: get_frame has applied the
-    # group's easing to frame_time and kept the result.
-    frame_time = group._last_frame_time
+    # The children run on the group's own time
+    frame_time = group._local_time(frame_time)
 
     # A group applies its .clip()/.mask() attachments when it renders (its
     # get_frame leaves them out), at the time its children are drawn at.

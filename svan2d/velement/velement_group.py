@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Callable, cast
+from typing import TYPE_CHECKING, Any, Callable, cast
 
 import drawsvg as dw
 
 from svan2d.primitive.state.base import State
-from svan2d.velement.base_velement import _UNSET, BaseVElement, _Unset
+from svan2d.velement.base_velement import BaseVElement
 from svan2d.velement.builder import BuilderState, KeystateBuilder, KeystateTuple
 from svan2d.velement.timeline import Timeline
 
@@ -86,38 +86,18 @@ class VElementGroup(BaseVElement, KeystateBuilder):
         )
         self._compiled: Timeline | None = None
 
-        # Cache last frame time for render_state (set by get_frame)
-        self._last_frame_time: float = 0.0
-
         # Handle static state convenience parameter
         if state is not None:
             self._builder = self.keystate(state)._builder
 
-    def _replace(
-        self,
-        *,
-        elements: list[VElement] | None = None,
-        group_easing: Callable[[float], float] | None | _Unset = _UNSET,
-        clip_elements: list[VElement] | None = None,
-        mask_element: VElement | None | _Unset = _UNSET,
-        builder: BuilderState | None = None,
-    ) -> "VElementGroup":
-        """Return a new VElementGroup with specified attributes replaced."""
-        new = VElementGroup.__new__(VElementGroup)
-        new.elements = elements if elements is not None else self.elements.copy()
-        new.group_easing = self.group_easing if group_easing is _UNSET else group_easing
-        new.clip_elements = (
-            clip_elements if clip_elements is not None else self.clip_elements.copy()
+    def _replace(self, **changes: Any) -> "VElementGroup":
+        return super()._replace(
+            **{
+                "elements": self.elements.copy(),
+                "clip_elements": self.clip_elements.copy(),
+                **changes,
+            }
         )
-        new.mask_element = self.mask_element if mask_element is _UNSET else mask_element
-        new._builder = builder if builder is not None else self._builder
-        new._compiled = None
-        new._last_frame_time = 0.0
-        return new
-
-    def _replace_builder(self, new_builder: BuilderState) -> "VElementGroup":
-        """Return a new VElementGroup with the updated builder state."""
-        return self._replace(builder=new_builder)
 
     def _compile(self) -> Timeline:
         """A group with only an easing stands still for its children to run on it."""
@@ -201,8 +181,6 @@ class VElementGroup(BaseVElement, KeystateBuilder):
         state alone that a group has come to rest, whatever is in it.
         """
         t = self._local_time(t)
-        self._last_frame_time = t  # Cache for render_state
-
         state = self._timeline.state_at(t)
         if state is None:
             return None
@@ -220,15 +198,20 @@ class VElementGroup(BaseVElement, KeystateBuilder):
         return cast(VElementGroupState, state)
 
     def render_state(
-        self, state: VElementGroupState, drawing: dw.Drawing | None = None
+        self,
+        state: VElementGroupState,
+        drawing: dw.Drawing | None = None,
+        *,
+        t: float,
     ) -> dw.Group | None:
         """Render a pre-computed state directly (avoids re-interpolation).
 
-        Uses _last_frame_time (set by get_frame) to render children at the correct time.
+        A group's state doesn't say what its children look like, so this needs
+        the time as well: the `t` that get_frame gave the state for.
         """
         if state is None:
             return None
-        return self._render_group_state(state, self._last_frame_time, drawing)
+        return self._render_group_state(state, self._local_time(t), drawing)
 
     def is_animatable(self) -> bool:
         """Check if this group can be animated."""

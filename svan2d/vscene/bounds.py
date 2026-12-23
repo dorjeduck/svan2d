@@ -101,8 +101,8 @@ def _collect_bounds(
             if group_state is None or group_state.opacity == 0:
                 continue
             children: list[tuple[float, float, float, float]] = []
-            # The children run on the group's own time, kept by get_frame
-            _collect_bounds(element.elements, element._last_frame_time, children, exclude)
+            # The children run on the group's own time
+            _collect_bounds(element.elements, element._local_time(t), children, exclude)
             out.extend(_group_bounds(b, group_state) for b in children)
         else:
             frame_state = element.get_frame(t)

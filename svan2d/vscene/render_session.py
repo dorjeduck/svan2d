@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, NamedTuple, cast
 from weakref import WeakKeyDictionary
 
 from svan2d.velement.builder import KeystateBuilder
 from svan2d.velement.velement import VElement
+from svan2d.velement.velement_group import VElementGroup
 
 if TYPE_CHECKING:
     import drawsvg as dw
 
     from svan2d.primitive.state.base import State
+    from svan2d.velement.velement_group import VElementGroupState
     from svan2d.vscene.vscene import RenderableElement
 
 
@@ -68,7 +70,12 @@ class RenderSession:
         rendered = self._drawn_in(element, state)
         if rendered is None:
             num_defs = len(drawing.other_defs)
-            rendered = element.render_state(state, drawing=drawing)
+            if isinstance(element, VElementGroup):
+                rendered = element.render_state(
+                    cast("VElementGroupState", state), drawing, t=t
+                )
+            else:
+                rendered = element.render_state(state, drawing=drawing)
             if rendered is None or len(drawing.other_defs) != num_defs:
                 self._drawn.pop(element, None)
                 return rendered

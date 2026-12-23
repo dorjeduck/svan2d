@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING, Any, Callable
 
 import drawsvg as dw
 
@@ -13,7 +13,7 @@ from svan2d.primitive import (
     State,
     get_renderer_instance_for_state,
 )
-from svan2d.velement.base_velement import _UNSET, BaseVElement, _Unset
+from svan2d.velement.base_velement import BaseVElement
 from svan2d.velement.builder import BuilderState, KeystateBuilder, KeystateTuple
 from svan2d.velement.keystate import KeyState
 from svan2d.velement.timeline import Timeline
@@ -45,19 +45,6 @@ class VElement(BaseVElement, KeystateBuilder):
         # Multiple keystates with automatic timing
         element = VElement().keystates([s1, s2, s3])
     """
-
-    __slots__ = (
-        "_renderer",
-        "_skia_renderer",
-        "mask_element",
-        "clip_elements",
-        "_shape_list_cache",
-        "_builder",
-        "_compiled",
-        "_cache_frame_time",
-        "_cache_state",
-        "_element_easing",
-    )
 
     def __init__(
         self,
@@ -91,11 +78,6 @@ class VElement(BaseVElement, KeystateBuilder):
         )
         self._compiled: Timeline | None = None
 
-        # Per-frame cache. Hit when the same frame_time is requested twice
-        # (e.g. by a group for is_final, z_index and rendering).
-        self._cache_frame_time: float | None = None
-        self._cache_state: State | None = None
-
         # Remaps the animation time before the element is evaluated; see
         # element_easing().
         self._element_easing: Callable[[float], float] | None = None
@@ -104,36 +86,14 @@ class VElement(BaseVElement, KeystateBuilder):
         if state is not None:
             self._builder = self.keystate(state)._builder
 
-    def _replace(
-        self,
-        *,
-        renderer: Renderer | None = None,
-        clip_elements: list["VElement"] | None = None,
-        mask_element: VElement | None | _Unset = _UNSET,
-        builder: BuilderState | None = None,
-        element_easing: Callable[[float], float] | None | _Unset = _UNSET,
-    ) -> "VElement":
-        """Return a new VElement with specified attributes replaced.
-
-        ``mask_element`` uses ``_UNSET`` sentinel so that explicit ``None``
-        (remove mask) is distinguishable from "not provided".
-        """
-        new = VElement.__new__(VElement)
-        new._renderer = renderer if renderer is not None else self._renderer
-        new._skia_renderer = self._skia_renderer
-        new.mask_element = self.mask_element if mask_element is _UNSET else mask_element
-        new.clip_elements = (
-            clip_elements if clip_elements is not None else self.clip_elements.copy()
+    def _replace(self, **changes: Any) -> "VElement":
+        return super()._replace(
+            **{
+                "clip_elements": self.clip_elements.copy(),
+                "_shape_list_cache": {},
+                **changes,
+            }
         )
-        new._shape_list_cache = {}
-        new._builder = builder if builder is not None else self._builder
-        new._compiled = None
-        new._cache_frame_time = None
-        new._cache_state = None
-        new._element_easing = (
-            self._element_easing if element_easing is _UNSET else element_easing
-        )
-        return new
 
     def element_easing(self, easing: Callable[[float], float] | None) -> "VElement":
         """Remap the animation time this element is evaluated at.
@@ -142,11 +102,7 @@ class VElement(BaseVElement, KeystateBuilder):
         takes the scene's t and returns the t the element's keystates or
         frame_fn see, clips and masks included. None removes it.
         """
-        return self._replace(element_easing=easing)
-
-    def _replace_builder(self, new_builder: BuilderState) -> "VElement":
-        """Return a new VElement with the updated builder state."""
-        return self._replace(builder=new_builder)
+        return self._replace(_element_easing=easing)
 
     # =========================================================================
     # VElement-specific builder methods
@@ -154,13 +110,11 @@ class VElement(BaseVElement, KeystateBuilder):
 
     def renderer(self, renderer: Renderer) -> "VElement":
         """Set the renderer for this element. Returns new VElement."""
-        return self._replace(renderer=renderer)
+        return self._replace(_renderer=renderer)
 
     def skia_renderer(self, skia_renderer: object) -> "VElement":
         """Set the element-level Skia renderer (Skia backend only). Returns new VElement."""
-        new = self._replace()
-        new._skia_renderer = skia_renderer
-        return new
+        return self._replace(_skia_renderer=skia_renderer)
 
     def clip(self, velement: "VElement") -> "VElement":
         """Add a clip element. Can be called multiple times. Returns new VElement."""
@@ -194,7 +148,7 @@ class VElement(BaseVElement, KeystateBuilder):
             )
             for ks in segment_result
         )
-        return self._replace(builder=replace(self._builder, keystates=new_keystates))
+        return self._replace_builder(replace(self._builder, keystates=new_keystates))
 
     # =========================================================================
     # Rendering
@@ -223,15 +177,9 @@ class VElement(BaseVElement, KeystateBuilder):
     def get_frame(self, t: float) -> State | None:
         """Get the interpolated state at a specific time."""
         t = self._local_time(t)
-        # Intra-frame cache: same t requested twice in one scene pass reuses
-        # the previously computed state instead of re-running interpolation.
-        if self._cache_frame_time is not None and self._cache_frame_time == t:
-            return self._cache_state
         state = self._timeline.state_at(t)
         if state is not None and (self.mask_element or self.clip_elements):
             state = self._apply_velement_clips(state, t)
-        self._cache_frame_time = t
-        self._cache_state = state
         return state
 
     def render_state(

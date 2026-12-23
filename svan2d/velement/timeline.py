@@ -21,8 +21,18 @@ class Timeline(ABC):
 
     Compiled once from the element's description (BuilderState.compile) and
     never changed by what it is asked: the state depends on the time alone, in
-    whatever order the times come.
+    whatever order the times come. The last state is remembered, since a frame
+    asks for it more than once: to sort, to see what has settled, to draw.
     """
+
+    _last: tuple[float, State | None] | None = None
+
+    def state_at(self, t: float) -> State | None:
+        """The state at the element's own time `t`, None where it doesn't exist."""
+        last = self._last
+        if last is None or last[0] != t:
+            last = self._last = (t, self._work_out(t))
+        return last[1]
 
     @property
     @abstractmethod
@@ -35,8 +45,8 @@ class Timeline(ABC):
         """Whether the state can differ from one time to another."""
 
     @abstractmethod
-    def state_at(self, t: float) -> State | None:
-        """The state at the element's own time `t`, None where it doesn't exist."""
+    def _work_out(self, t: float) -> State | None:
+        """The state at `t`, for state_at."""
 
 
 class KeystateTimeline(Timeline):
@@ -65,7 +75,7 @@ class KeystateTimeline(Timeline):
     def is_animatable(self) -> bool:
         return len(self.keystates) > 1 or bool(self.interpolator.attribute_timelines)
 
-    def state_at(self, t: float) -> State | None:
+    def _work_out(self, t: float) -> State | None:
         return self.interpolator.get_state_at_time(t)
 
 
@@ -86,5 +96,5 @@ class FrameFnTimeline(Timeline):
     def is_animatable(self) -> bool:
         return True
 
-    def state_at(self, t: float) -> State | None:
+    def _work_out(self, t: float) -> State | None:
         return self._frame_fn(self._base_state, t)

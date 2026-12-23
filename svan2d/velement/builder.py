@@ -496,7 +496,9 @@ class KeystateBuilder:
                     raise ValueError(f"Empty timeline for field '{field_name}'")
                 attribute_timelines[field_name] = parse_attribute_keystates(timeline)
 
-        # Clear builder state
+        parsed_keystates = parse_element_keystates(keystates)  # type: ignore[arg-type]
+
+        # Clear builder state, once nothing can fail anymore
         self._builder = None
 
-        return parse_element_keystates(keystates), attribute_timelines  # type: ignore[arg-type]
+        return parsed_keystates, attribute_timelines

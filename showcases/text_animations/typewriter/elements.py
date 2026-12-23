@@ -64,11 +64,11 @@ def create_char_elements(
         # Before type_time: invisible
         # At type_time: dual-state [hidden, visible] — incoming=hidden, outgoing=visible
         # After type_time: visible until end
-        element = (
-            VElement()
-            .keystate(hidden, at=0.0)
-            .keystate([hidden, visible], at=t, render_index=0)
-            .keystate(visible, at=min(end_time, 1.0))
+        element = VElement()
+        if t > 0:
+            element = element.keystate(hidden, at=0.0)
+        element = element.keystate([hidden, visible], at=t, render_index=0).keystate(
+            visible, at=min(end_time, 1.0)
         )
         elements.append(element)
 

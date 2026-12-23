@@ -127,17 +127,14 @@ class TestElementKeystatesParsingTuples:
         assert result[1].time == 0.5
         assert result[2].time == 1.0
 
-    def test_parse_duplicate_times_uses_last(self, state1, state2):
-        """Test that duplicate times use last definition"""
+    def test_parse_duplicate_times_raises(self, state1, state2):
+        """Test that duplicate times are an error"""
         keystates = [
             (0.0, state1),
             (0.0, state2),  # Duplicate time
         ]
-        result = parse_element_keystates(keystates)
-
-        assert len(result) == 1
-        # Should use last definition at time 0.0
-        assert result[0].state is state2
+        with pytest.raises(ValueError, match="same time"):
+            parse_element_keystates(keystates)
 
 
 @pytest.mark.unit

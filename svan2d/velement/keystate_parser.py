@@ -45,6 +45,7 @@ def parse_element_keystates(
     - States without times are distributed evenly between explicit time anchors
     - If NO explicit times provided: first anchors to 0.0, last to 1.0 (full timeline)
     - If ANY explicit times provided: respects those boundaries (partial timeline allowed)
+    - Two keystates at the same time raise a ValueError
 
     Examples:
         [S1, S2, S3] -> [(0.0, S1), (0.5, S2), (1.0, S3)]
@@ -67,7 +68,7 @@ def parse_element_keystates(
     # Step 3: Distribute implicit times between anchors
     timestamped = _distribute_implicit_times(normalized)
 
-    # Step 4: Sort and deduplicate
+    # Step 4: Sort and check for keystates at the same time
     return _finalize_keystates(timestamped)
 
 
@@ -345,20 +346,19 @@ def _distribute_implicit_times_field(
 def _finalize_keystates(
     keystates: list["KeyState"],
 ) -> list["KeyState"]:
-    """Sort and deduplicate keystates"""
+    """Sort keystates; two at the same time are an error"""
     keystates.sort(key=lambda ks: ks.time if ks.time is not None else 0.0)
 
-    unique_keystates = []
-    for ks in keystates:
-        assert ks.time is not None
-        last_time = unique_keystates[-1].time if unique_keystates else None
-        if not unique_keystates or (last_time is not None and ks.time > last_time):
-            unique_keystates.append(ks)
-        elif last_time is not None and ks.time == last_time:
-            # Replace with last definition at same time
-            unique_keystates[-1] = ks
+    for ks1, ks2 in zip(keystates, keystates[1:]):
+        if ks1.time == ks2.time:
+            raise ValueError(
+                f"Two keystates at the same time, at={ks1.time} "
+                f"({type(ks1.state).__name__} and {type(ks2.state).__name__}). "
+                f"To switch states there, use one keystate with both: "
+                f".keystate([incoming, outgoing], at={ks1.time})"
+            )
 
-    return unique_keystates
+    return keystates
 
 
 def _finalize_attribute_keystates(

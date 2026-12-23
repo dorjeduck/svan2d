@@ -6,6 +6,13 @@ from data_prep import CellData, AppData
 from elements import CATEGORY_COLORS
 
 from svan2d import Color, easing, easing2D, Point2D, SquareState, TextState, VElement
+from svan2d.primitive.state.base import State
+
+
+def _hold(vel: VElement, state: State, start: float, end: float) -> VElement:
+    """Keep a state from start to end, which are the same time for the last cells."""
+    vel = vel.keystate(state, at=start)
+    return vel.keystate(state, at=end) if end > start else vel
 
 
 def _create_cell(
@@ -56,8 +63,9 @@ def _create_cell(
         VElement()
         .keystate(sq_hidden, at=cell.t_appear)
         .transition(easing_dict={"scale": easing.out_back, "opacity": easing.out_quad})
-        .keystate(sq_timeline, at=cell.t_appear_end)
-        .keystate(sq_timeline, at=buildup_end)
+    )
+    sq_vel = (
+        _hold(sq_vel, sq_timeline, cell.t_appear_end, buildup_end)
         .transition(
             easing_dict={
                 "pos": easing2D(easing.in_out_cubic, easing.out_cubic),
@@ -92,8 +100,9 @@ def _create_cell(
         VElement()
         .keystate(sym_hidden, at=cell.t_appear)
         .transition(easing_dict={"scale": easing.out_back, "opacity": easing.out_quad})
-        .keystate(sym_timeline, at=cell.t_appear_end)
-        .keystate(sym_timeline, at=buildup_end)
+    )
+    sym_vel = (
+        _hold(sym_vel, sym_timeline, cell.t_appear_end, buildup_end)
         .transition(
             easing_dict={
                 "pos": easing2D(easing.in_out_cubic, easing.out_cubic),
@@ -131,8 +140,9 @@ def _create_cell(
         VElement()
         .keystate(num_hidden, at=cell.t_appear)
         .transition(easing_dict={"scale": easing.out_back, "opacity": easing.out_quad})
-        .keystate(num_timeline, at=cell.t_appear_end)
-        .keystate(num_timeline, at=buildup_end)
+    )
+    num_vel = (
+        _hold(num_vel, num_timeline, cell.t_appear_end, buildup_end)
         .transition(
             easing_dict={
                 "pos": easing2D(easing.in_out_cubic, easing.out_cubic),

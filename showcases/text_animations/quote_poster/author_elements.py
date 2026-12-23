@@ -63,8 +63,11 @@ def create_author_elements(
         .keystate(block_hidden, at=fade_start)
         .transition(easing_dict={"opacity": easing.out_cubic})
         .keystate(block_word, at=fade_end)
-        .keystate(block_word, at=morph_start)
-        .transition(morphing_config=morphing_config)
+    )
+    if morph_start > fade_end:
+        element = element.keystate(block_word, at=morph_start)
+    element = (
+        element.transition(morphing_config=morphing_config)
         .keystate(cursive_word, at=morph_end)
         .keystate(cursive_word, at=1.0)
     )

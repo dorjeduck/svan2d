@@ -122,8 +122,7 @@ def _scene(*elements):
 
 def _pixels(converter, scene, tmp_path):
     path = tmp_path / f"{converter.__name__}.png"
-    result = converter()._convert_to_png(scene, str(path), 0.0, 120, 120)
-    assert result["success"], result
+    converter().convert(scene, str(path), 0.0, ["png"], 120, 120)
     return np.asarray(Image.open(path).convert("RGB")).astype(int)
 
 
@@ -221,8 +220,8 @@ def test_check_scene_names_the_state_and_its_svg_renderer(name):
 def test_the_converter_stops_instead_of_drawing_the_parents_shape(tmp_path):
     path = tmp_path / "x.png"
     with pytest.raises(SkiaUnsupported, match="SvgOnlyState.*BarRenderer"):
-        SkiaSvgConverter()._convert_to_png(
-            _scene(SVG_ONLY["decorator"]), str(path), 0.0, 120, 120
+        SkiaSvgConverter().convert(
+            _scene(SVG_ONLY["decorator"]), str(path), 0.0, ["png"], 120, 120
         )
     assert not path.exists()
 

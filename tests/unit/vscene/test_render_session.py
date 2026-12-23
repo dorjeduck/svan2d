@@ -160,20 +160,10 @@ class TestWhereItGoes:
 class _SvgOnly(SVGConverter):
     """Goes through the SVG as every converter does, and writes no picture."""
 
-    def _convert_to_png(
-        self, scene, output_file, frame_time=0.0, width_px=None, height_px=None
-    ):
-        assert frame_time is not None
-        assert width_px is not None and height_px is not None
-        self._get_write_scaled_svg_content(scene, frame_time, width_px, height_px)
-        open(output_file, "w").close()
-        return {"success": True, "output": output_file}
+    formats = frozenset({"png"})
 
-    def _convert_to_pdf(self, *args, **kwargs):
-        raise NotImplementedError
-
-    def _convert_to_webp(self, *args, **kwargs):
-        raise NotImplementedError
+    def _render(self, svg, path, format, width, height):
+        open(path, "w").close()
 
 
 class TestWhoStartsOne:

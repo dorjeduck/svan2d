@@ -54,8 +54,7 @@ def _pixels(converter, element, tmp_path, t):
     if converter is SkiaSvgConverter:
         assert check_scene(scene) == []
     out = str(tmp_path / f"{converter.__name__}.png")
-    result = converter()._convert_to_png(scene, out, t, SIZE, SIZE)
-    assert result["success"], result
+    converter().convert(scene, out, t, ["png"], SIZE, SIZE)
     return skia.Image.open(out).toarray(colorType=skia.kRGBA_8888_ColorType).astype(int)
 
 

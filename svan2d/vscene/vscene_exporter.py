@@ -13,7 +13,10 @@ from datetime import datetime
 from importlib import import_module
 from pathlib import Path
 
+from svan2d.converter.converter import ConversionError, Converter, PixelConverter
 from svan2d.converter.converter_type import ConverterType
+from svan2d.converter.size import pixel_size
+from svan2d.converter.svg_converter import SVGConverter
 from svan2d.core.logger import get_logger
 from svan2d.core.mutable_point2d import reset_point_pool
 from svan2d.vscene.base_vscene import BaseVScene
@@ -46,17 +49,6 @@ class VSceneExporter:
     SUPPORTED_FORMATS = {"svg", "png", "pdf", "png_thumb", "webp", "jpg"}
     SUPPORTED_FRAME_FORMATS = {"svg", "png", "pdf"}
     SUPPORTED_VIDEO_CODECS = {"libx264", "libx265", "vp9"}
-
-    @staticmethod
-    def _round_to_even(value: int | float) -> int:
-        """Round a value to the nearest even integer.
-
-        Video codecs like h264 require even dimensions.
-        """
-        rounded = int(round(value))
-        if rounded % 2 != 0:
-            rounded += 1
-        return rounded
 
     def __init__(
         self,
@@ -106,7 +98,7 @@ class VSceneExporter:
         ConverterType.SKIA: ("skia_svg_converter", "SkiaSvgConverter"),
     }
 
-    def _init_converter(self, converter: ConverterType):
+    def _init_converter(self, converter: ConverterType) -> Converter:
         """Initialize converter instance based on type"""
         entry = self.CONVERTER_MODULES.get(converter)
         if entry is None:
@@ -287,14 +279,6 @@ class VSceneExporter:
         frames_dir.mkdir(parents=True, exist_ok=True)
         return frames_dir, None
 
-    def _converter_supports_parallel(self) -> bool:
-        """Check if the converter supports parallel rendering via render_svg_to_png."""
-        from svan2d.converter.svg_converter import SVGConverter
-
-        method = getattr(type(self.converter), "render_svg_to_png", None)
-        base_method = getattr(SVGConverter, "render_svg_to_png", None)
-        return method is not None and method is not base_method
-
     def _step_frames(
         self,
         total_frames: int,
@@ -352,14 +336,14 @@ class VSceneExporter:
     ) -> None:
         """Convert one frame of a sequence, or stop: a missing frame would
         leave a gap in the sequence, or end the video there."""
-        result = self.converter.convert(
-            self.scene, str(output_file), frame_time=t, formats=[format], **size
-        )
-        if not result.get("success", True):
-            raise RuntimeError(
-                f"Frame {frame_num} (t={t:.4f}) could not be converted: "
-                f"{result.get('error') or 'conversion failed'}"
+        try:
+            self.converter.convert(
+                self.scene, str(output_file), frame_time=t, formats=[format], **size
             )
+        except ConversionError as e:
+            raise RuntimeError(
+                f"Frame {frame_num} (t={t:.4f}) could not be converted: {e}"
+            ) from e
 
     # ========================================================================
     # STATIC EXPORTS
@@ -436,37 +420,28 @@ class VSceneExporter:
         if converter_formats:
             output_path = self._generate_output_path(filename)
 
-            conv_results = self.converter.convert(
-                self.scene,
-                str(output_path),
-                frame_time=frame_time,
-                formats=converter_formats,
-                png_width_px=png_width_px,
-                png_height_px=png_height_px,
-                png_thumb_width_px=png_thumbnail_width_px,
-                png_thumb_height_px=png_thumbnail_height_px,
-                pdf_inch_width=pdf_inch_width,
-                pdf_inch_height=pdf_inch_height,
-                webp_quality=webp_quality,
-                jpg_quality=jpg_quality,
-            )
+            try:
+                converted = self.converter.convert(
+                    self.scene,
+                    str(output_path),
+                    frame_time=frame_time,
+                    formats=converter_formats,
+                    png_width_px=png_width_px,
+                    png_height_px=png_height_px,
+                    png_thumb_width_px=png_thumbnail_width_px,
+                    png_thumb_height_px=png_thumbnail_height_px,
+                    pdf_inch_width=pdf_inch_width,
+                    pdf_inch_height=pdf_inch_height,
+                    webp_quality=webp_quality,
+                    jpg_quality=jpg_quality,
+                )
+            except ConversionError as e:
+                logger.error(f"Export failed: {e}")
+                return ExportResult(success=False, files={}, error=str(e))
 
-            if conv_results:
-                # The converter reports its own outcome in the same dictionary
-                # it returns the files in. A failure there is a failure here:
-                # passing it off as success leaves the caller to discover the
-                # missing files on its own.
-                if not conv_results.get("success", True):
-                    return ExportResult(
-                        success=False,
-                        files={},
-                        error=conv_results.get("error") or "conversion failed",
-                    )
-
-                files.update(conv_results)
-                for fmt, path in conv_results.items():
-                    if fmt.upper() != "SUCCESS" and path:
-                        logger.info(f'{fmt.upper()} exported to "{path}"')
+            files.update(converted)
+            for fmt, path in converted.items():
+                logger.info(f'{fmt.upper()} exported to "{path}"')
 
         return ExportResult(success=True, files=files)
 
@@ -945,8 +920,9 @@ class VSceneExporter:
         # Use parallel rendering for PNG if requested and converter supports it
         # Minimum 2 workers needed for parallelism benefit
         if format == "png" and parallel_workers >= 2:
-            if self._converter_supports_parallel():
+            if isinstance(self.converter, SVGConverter) and self.converter.parallel:
                 yield from self._to_frames_parallel(
+                    self.converter,
                     frames_dir,
                     filename_pattern,
                     total_frames,
@@ -960,7 +936,7 @@ class VSceneExporter:
             else:
                 logger.warning(
                     f"Parallel rendering not supported for {type(self.converter).__name__}, "
-                    "using sequential. Converter must implement render_svg_to_png."
+                    "using sequential."
                 )
 
         logger.info(f"Generating {total_frames} frames in {format} format...")
@@ -1002,6 +978,7 @@ class VSceneExporter:
 
     def _to_frames_parallel(
         self,
+        converter: SVGConverter,
         frames_dir: Path,
         filename_pattern: str,
         total_frames: int,
@@ -1019,11 +996,7 @@ class VSceneExporter:
         """
         from concurrent.futures import ThreadPoolExecutor, as_completed
 
-        # Infer dimensions (ensure even for video codec compatibility)
-        width = png_width_px or self.scene.width
-        height = png_height_px
-        if height is None:
-            height = self._round_to_even(width * (self.scene.height / self.scene.width))
+        width, height = pixel_size(self.scene, png_width_px, png_height_px)
 
         # Calculate scale for SVG generation
         scale = min(width / self.scene.width, height / self.scene.height)
@@ -1071,13 +1044,14 @@ class VSceneExporter:
             # Read SVG from temp file
             with open(svg_path, "r", encoding="utf-8") as f:
                 svg_content = f.read()
-            success = self.converter.render_svg_to_png(
-                svg_content, png_path, width, height
-            )
-            return frame_num, t, success
+            try:
+                converter.render_svg_to_png(svg_content, png_path, width, height)
+            except ConversionError as e:
+                return frame_num, t, e
+            return frame_num, t, None
 
         completed = {}
-        failed = []
+        failed: dict[int, ConversionError] = {}
         frames_done = 0
 
         with ThreadPoolExecutor(max_workers=parallel_workers) as executor:
@@ -1086,11 +1060,11 @@ class VSceneExporter:
             }
 
             for future in as_completed(futures):
-                frame_num, t, success = future.result()
+                frame_num, t, error = future.result()
                 completed[frame_num] = (frame_num, t)
 
-                if not success:
-                    failed.append(frame_num)
+                if error is not None:
+                    failed[frame_num] = error
 
                 frames_done += 1
                 if progress_callback:
@@ -1114,9 +1088,11 @@ class VSceneExporter:
             pass
 
         if failed:
+            first = failed[min(failed)]
             raise RuntimeError(
-                f"Frame {', '.join(map(str, sorted(failed)))} could not be converted"
-            )
+                f"Frame {', '.join(map(str, sorted(failed)))} could not be converted: "
+                f"{first}"
+            ) from first
 
         # Yield results in frame order
         for frame_num in range(total_frames):
@@ -1181,8 +1157,9 @@ class VSceneExporter:
 
         # A converter that draws in memory streams its frames into ffmpeg,
         # unless the frame files themselves are wanted.
-        if cleanup_intermediate_files and hasattr(self.converter, "frame_pixels"):
+        if cleanup_intermediate_files and isinstance(self.converter, PixelConverter):
             return self._stream_mp4(
+                self.converter,
                 output_path,
                 base_name,
                 total_frames,
@@ -1240,6 +1217,7 @@ class VSceneExporter:
 
     def _stream_mp4(
         self,
+        converter: PixelConverter,
         output_path: Path,
         base_name: str,
         total_frames: int,
@@ -1253,14 +1231,12 @@ class VSceneExporter:
     ) -> str:
         """Draw each frame and hand its pixels straight to ffmpeg.
 
-        For a converter that draws in memory (one with `frame_pixels`): no SVG
-        is made and no PNG written, whose compression alone costs far more
-        than drawing a frame. The video is the one the PNG route makes.
-        Thumbnails are written as their frames come by.
+        For a converter that draws in memory: no SVG is made and no PNG
+        written, whose compression alone costs far more than drawing a frame.
+        The video is the one the PNG route makes. Thumbnails are written as
+        their frames come by.
         """
-        width, height = self.converter._infer_dimensions(
-            self.scene, png_width_px, png_height_px
-        )
+        width, height = pixel_size(self.scene, png_width_px, png_height_px)
         frames = self._frames_in_range(total_frames, time_range)
         thumbnails = (
             set(self._thumbnail_indices(total_frames, num_thumbnails))
@@ -1303,11 +1279,11 @@ class VSceneExporter:
                         self._log_progress(output_num, len(frames))
 
                     ffmpeg.stdin.write(
-                        self.converter.frame_pixels(self.scene, t, width, height)
+                        converter.frame_pixels(self.scene, t, width, height)
                     )
                     if output_num in thumbnails:
                         thumb_dir.mkdir(parents=True, exist_ok=True)
-                        self.converter.convert(
+                        converter.convert(
                             self.scene,
                             str(thumb_dir / f"thumbnail_{output_num:04d}.png"),
                             frame_time=t,

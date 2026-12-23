@@ -32,8 +32,7 @@ def _pixels(pattern, tmp_path):
         VElement(state=RectangleState(width=SIZE, height=SIZE, fill_pattern=pattern))
     )
     out = str(tmp_path / "pattern.png")
-    result = ResvgSvgConverter()._convert_to_png(scene, out, 0.0, SIZE, SIZE)
-    assert result["success"], result
+    ResvgSvgConverter().convert(scene, out, 0.0, ["png"], SIZE, SIZE)
     return skia.Image.open(out).toarray(colorType=skia.kRGBA_8888_ColorType)
 
 

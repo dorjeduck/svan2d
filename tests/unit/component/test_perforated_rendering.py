@@ -44,8 +44,7 @@ HOLES = {
 def _red(element, tmp_path):
     scene = VScene(width=300, height=300).add_element(element)
     out = str(tmp_path / "shape.png")
-    result = ResvgSvgConverter()._convert_to_png(scene, out, 0.0, 300, 300)
-    assert result["success"], result
+    ResvgSvgConverter().convert(scene, out, 0.0, ["png"], 300, 300)
     pixels = skia.Image.open(out).toarray(colorType=skia.kRGBA_8888_ColorType)
     return pixels[:, :, 3] > 128
 

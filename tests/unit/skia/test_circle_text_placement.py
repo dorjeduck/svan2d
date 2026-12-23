@@ -30,8 +30,7 @@ def _angle(converter, tmp_path, **fields) -> float:
     state = CircleTextState(fill_color=Color("#ffffff"), font_size=30, radius=120, **fields)
     scene = VScene(width=S, height=S).add_element(VElement(state=state))
     out = str(tmp_path / "text.png")
-    res = converter()._convert_to_png(scene, out, 0.0, S, S)
-    assert res["success"], res
+    converter().convert(scene, out, 0.0, ["png"], S, S)
     alpha = skia.Image.open(out).toarray()[:, :, 3]
     ys, xs = np.nonzero(alpha > 128)
     assert len(xs) > 0, "nothing drawn"

@@ -2,6 +2,8 @@
 
 import pytest
 
+from svan2d.converter.converter import ConversionError
+from svan2d.converter.svg_converter import SVGConverter
 from svan2d.primitive.state.circle import CircleState
 from svan2d.velement import VElement
 from svan2d.vscene import VScene, VSceneExporter
@@ -15,17 +17,24 @@ class _Converter:
 
     def convert(self, scene, output_file, frame_time, formats, **kwargs):
         if frame_time in self.failing:
-            return {"success": False, "error": "no picture today"}
+            raise ConversionError("no picture today")
         open(output_file, "w").close()
-        return {"success": True}
+        return {formats[0]: output_file}
 
 
-class _ParallelConverter(_Converter):
-    def render_svg_to_png(self, svg_content, output_path, width, height):
-        if output_path.endswith("frame_0002.png") and self.failing:
-            return False
-        open(output_path, "w").close()
-        return True
+class _ParallelConverter(SVGConverter):
+    """The same for SVG text that is made elsewhere; fails at frame 2."""
+
+    formats = frozenset({"png"})
+    parallel = True
+
+    def __init__(self, fails=False):
+        self.fails = fails
+
+    def _render(self, svg, path, format, width, height):
+        if self.fails and path.endswith("frame_0002.png"):
+            raise OSError("no picture today")
+        open(path, "w").close()
 
 
 @pytest.fixture
@@ -61,8 +70,8 @@ def test_a_failed_frame_stops_the_export(exporter, tmp_path, fmt):
 
 
 def test_a_failed_parallel_frame_stops_the_export(exporter, tmp_path):
-    exporter.converter = _ParallelConverter(failing=(0.5,))
-    with pytest.raises(RuntimeError, match="Frame 2 "):
+    exporter.converter = _ParallelConverter(fails=True)
+    with pytest.raises(RuntimeError, match="Frame 2 .*no picture today"):
         list(
             exporter.to_frames(
                 str(tmp_path / "f"), total_frames=5, format="png", parallel_workers=2

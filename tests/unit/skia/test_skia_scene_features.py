@@ -30,8 +30,7 @@ W = H = 200
 
 def _png(converter, scene, tmp_path, name, t, w, h):
     out = str(tmp_path / name)
-    res = converter._convert_to_png(scene, out, t, w, h)
-    assert res["success"], res
+    converter.convert(scene, out, t, ["png"], w, h)
     return skia.Image.open(out).toarray(colorType=skia.kRGBA_8888_ColorType).astype(int)  # H x W x 4
 
 

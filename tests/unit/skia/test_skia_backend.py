@@ -34,8 +34,7 @@ from svan2d.primitive.renderer.skia import (
 
 def _render(scene: VScene, tmp_path, w=200, h=200, name="out.png"):
     out = str(tmp_path / name)
-    res = SkiaSvgConverter()._convert_to_png(scene, out, 0.0, w, h)
-    assert res["success"], res
+    SkiaSvgConverter().convert(scene, out, 0.0, ["png"], w, h)
     return skia.Image.open(out).toarray(colorType=skia.kRGBA_8888_ColorType)  # H x W x 4, RGBA
 
 
@@ -422,8 +421,7 @@ def _resvg_render(scene, tmp_path, w, h, name):
     from svan2d.converter.resvg_svg_converter import ResvgSvgConverter
 
     out = str(tmp_path / name)
-    res = ResvgSvgConverter()._convert_to_png(scene, out, 0.0, w, h)
-    assert res["success"], res
+    ResvgSvgConverter().convert(scene, out, 0.0, ["png"], w, h)
     return skia.Image.open(out).toarray(colorType=skia.kRGBA_8888_ColorType)
 
 
@@ -690,7 +688,9 @@ def test_converter_stops_with_detail_on_unsupported(tmp_path):
                                    filter=GaussianBlurFilter(std_deviation=2)))
     )
     with pytest.raises(SkiaUnsupported) as exc:
-        SkiaSvgConverter()._convert_to_png(scene, str(tmp_path / "x.png"), 0.0, 100, 100)
+        SkiaSvgConverter().convert(
+            scene, str(tmp_path / "x.png"), 0.0, ["png"], 100, 100
+        )
     assert "filter" in str(exc.value)
 
 
@@ -716,18 +716,16 @@ def _webp_scene() -> VScene:
 @pytest.mark.integration
 def test_skia_webp_lossless_default(tmp_path):
     out = str(tmp_path / "out.webp")
-    res = SkiaSvgConverter()._convert_to_webp(_webp_scene(), out, 0.0, 200, 200)
-    assert res["success"], res
+    SkiaSvgConverter().convert(_webp_scene(), out, 0.0, ["webp"], 200, 200)
     assert _webp_fourcc(out) == b"VP8L"  # quality None -> lossless
 
 
 @pytest.mark.integration
 def test_skia_webp_lossy_quality(tmp_path):
     out = str(tmp_path / "out.webp")
-    res = SkiaSvgConverter()._convert_to_webp(
-        _webp_scene(), out, 0.0, 200, 200, quality=80
+    SkiaSvgConverter().convert(
+        _webp_scene(), out, 0.0, ["webp"], 200, 200, webp_quality=80
     )
-    assert res["success"], res
     assert _webp_fourcc(out) == b"VP8 "  # quality < 100 -> lossy
 
 
@@ -746,11 +744,11 @@ def test_export_to_webp_via_exporter(tmp_path):
 
 @pytest.mark.unit
 def test_non_skia_backend_reports_webp_unsupported():
+    from svan2d.converter.converter import ConversionError
     from svan2d.converter.resvg_svg_converter import ResvgSvgConverter
 
-    res = ResvgSvgConverter()._convert_to_webp(_webp_scene(), "x.webp", 0.0, 100, 100)
-    assert res["success"] is False
-    assert "WebP" in res["error"]
+    with pytest.raises(ConversionError, match="WebP"):
+        ResvgSvgConverter().convert(_webp_scene(), "x.webp", 0.0, ["webp"], 100, 100)
 
 
 # --------------------------------------------------------------------------
@@ -804,7 +802,7 @@ def test_converter_reuses_an_image_across_frames(tmp_path):
     converter = SkiaSvgConverter()
 
     def render(t):
-        converter._convert_to_png(scene, str(tmp_path / "out.png"), t, 100, 100)
+        converter.convert(scene, str(tmp_path / "out.png"), t, ["png"], 100, 100)
         (image,) = converter._ctx.images.values()
         return image
 

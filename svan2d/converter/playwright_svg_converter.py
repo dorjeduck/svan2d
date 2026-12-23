@@ -1,137 +1,107 @@
 from __future__ import annotations
 
-import time
-import traceback
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import BrowserContext, Page, sync_playwright
 
 from svan2d.converter.svg_converter import SVGConverter
-from svan2d.core.logger import get_logger
 
 if TYPE_CHECKING:
     from svan2d.vscene.base_vscene import BaseVScene
-
-logger = get_logger()
 
 
 class PlaywrightSvgConverter(SVGConverter):
     """SVGConverter implementation using Playwright for conversions."""
 
-    def _convert(
+    formats = frozenset({"png", "pdf"})
+
+    def __init__(self) -> None:
+        self._context: BrowserContext | None = None
+
+    def convert(self, *args: Any, **kwargs: Any) -> dict[str, str]:
+        """Write all the formats of a frame in a single Chromium session."""
+        with self._conversion_errors(), sync_playwright() as p:
+            browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
+            self._context = browser.new_context()
+            try:
+                return super().convert(*args, **kwargs)
+            finally:
+                self._context = None
+                browser.close()
+
+    def _page(self, svg: str, width: int, height: int) -> Page:
+        assert self._context is not None
+        page = self._context.new_page()
+        page.set_viewport_size({"width": width, "height": height})
+        page.set_content(self.svg_html(svg))
+        page.wait_for_load_state("networkidle")
+        return page
+
+    def _render(self, svg: str, path: str, format: str, width: int, height: int) -> None:
+        page = self._page(svg, width, height)
+        page.screenshot(path=path, full_page=True)
+        page.close()
+
+    def _write_pdf(
         self,
         scene: BaseVScene,
-        output: dict,
-        frame_time: float | None = 0.0,
-        formats: list | None = None,
-        png_width_px: int | None = None,
-        png_height_px: int | None = None,
-        pdf_inch_width: float | None = None,
-        pdf_inch_height: float | None = None,
-        webp_quality: int | None = None,
-        jpg_quality: int | None = None,
-    ) -> dict:
+        path: str,
+        frame_time: float,
+        inch_width: float,
+        inch_height: float,
+    ) -> None:
+        # The page takes its size in inches, not in the pixels of the viewport
+        width = round(inch_width * self.pdf_px_per_inch)
+        height = round(inch_height * self.pdf_px_per_inch)
+        page = self._page(
+            self._scaled_svg(scene, frame_time, width, height), width, height
+        )
+        page.pdf(
+            path=path,
+            width=f"{inch_width}in",
+            height=f"{inch_height}in",
+            margin={"top": "0px", "bottom": "0px", "left": "0px", "right": "0px"},
+            print_background=True,
+        )
+        page.close()
+
+    def svg_html(self, svg_content):
         """
-        Export both PNG and PDF in a single Chromium session.
+        Wrap SVG in HTML with optimized text rendering.
         """
-        if formats is None:
-            formats = ["png", "pdf"]
-        if "webp" in formats:
-            return {
-                "success": False,
-                "error": "PlaywrightSvgConverter does not support WebP; use the Skia converter.",
-            }
-        if "jpg" in formats:
-            return {
-                "success": False,
-                "error": "PlaywrightSvgConverter does not support JPEG; use the Skia converter.",
-            }
-        if frame_time is None:
-            frame_time = 0.0
-        try:
-            with sync_playwright() as p:
-                browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
-                context = browser.new_context()
-                ret = {}
-
-                def render_page(width: int, height: int, content: str):
-                    page = context.new_page()
-                    page.set_viewport_size({"width": width, "height": height})
-                    page.set_content(self.svg_html(content))
-                    page.wait_for_load_state("networkidle")
-                    return page
-
-                # PNG
-                if "png" in formats:
-                    t0 = time.time()
-                    width_px, height_px = self._infer_dimensions(
-                        scene, png_width_px, png_height_px
-                    )
-                    logger.debug(f"Rendering PNG with size {width_px}x{height_px}")
-
-                    svg_content = self._get_write_scaled_svg_content(
-                        scene, frame_time, width_px, height_px
-                    )
-                    page = render_page(width_px, height_px, svg_content)
-                    page.screenshot(path=output["png"], full_page=True)
-                    page.close()
-                    elapsed = time.time() - t0
-                    ret["png"] = output["png"]
-                    logger.debug(
-                        f"PNG exported to {output['png']} (PlaywrightSvgConverter) in {elapsed:.4f} seconds"
-                    )
-
-                # PDF
-                if "pdf" in formats and pdf_inch_width and pdf_inch_height:
-                    t0 = time.time()
-                    # Viewport for rendering in pixels
-                    width_px = int(pdf_inch_width * 96)
-                    height_px = int(pdf_inch_height * 96)
-                    width_px, height_px = self._infer_dimensions(
-                        scene, width_px, height_px
-                    )
-                    svg_content = self._get_write_scaled_svg_content(
-                        scene, frame_time, width_px, height_px
-                    )
-                    page = render_page(width_px, height_px, svg_content)
-                    page.pdf(
-                        path=output["pdf"],
-                        width=f"{pdf_inch_width}in",
-                        height=f"{pdf_inch_height}in",
-                        margin={
-                            "top": "0px",
-                            "bottom": "0px",
-                            "left": "0px",
-                            "right": "0px",
-                        },
-                        print_background=True,
-                    )
-                    page.close()
-                    elapsed = time.time() - t0
-                    ret["pdf"] = output["pdf"]
-                    logger.debug(
-                        f"PDF exported to {output['pdf']} (PlaywrightSvgConverter) in {elapsed:.4f} seconds"
-                    )
-
-                browser.close()
-                ret["success"] = True
-                return ret
-
-        except Exception as e:
-            traceback.print_exc()
-            logger.error(f"PlaywrightSvgConverter error: {e}")
-            return {"success": False, "error": str(e)}
-
-    def _convert_to_png(self, *args, **kwargs) -> dict:
-        # not called, handled by _convert
-        return {}
-
-    def _convert_to_pdf(self, *args, **kwargs) -> dict:
-        # not called, handled by _convert
-        return {}
-
-    def _convert_to_webp(self, *args, **kwargs) -> dict:
-        return {
-            "success": False,
-            "error": "PlaywrightSvgConverter does not support WebP; use the Skia converter.",
-        }
+        return f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <style>
+                * {{ 
+                    margin: 0; 
+                    padding: 0; 
+                    box-sizing: border-box;
+                    -webkit-font-smoothing: antialiased;
+                    -moz-osx-font-smoothing: grayscale;
+                }}
+                html, body {{ 
+                    width: 100%; 
+                    height: 100%; 
+                    overflow: hidden;
+                }}
+                body {{ 
+                    margin: 0; 
+                    padding: 0; 
+                    background: white; 
+                }}
+                svg {{ 
+                    display: block;
+                    width: 100%;
+                    height: 100%;
+                    shape-rendering: crispEdges;
+                    text-rendering: geometricPrecision;
+                }}
+            </style>
+        </head>
+        <body>
+            {svg_content}
+        </body>
+        </html>
+        """

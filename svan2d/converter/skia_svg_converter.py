@@ -18,8 +18,7 @@ from typing import TYPE_CHECKING
 
 import skia
 
-from svan2d.converter.svg_converter import SVGConverter
-from svan2d.core.logger import get_logger
+from svan2d.converter.converter import ConversionError, PixelConverter
 from svan2d.skia.base import SkiaContext, SkiaUnsupported
 from svan2d.skia.scene import render_scene_to_image
 from svan2d.skia.support import check_scene
@@ -27,14 +26,13 @@ from svan2d.skia.support import check_scene
 if TYPE_CHECKING:
     from svan2d.vscene.base_vscene import BaseVScene
 
-logger = get_logger()
 
+class SkiaSvgConverter(PixelConverter):
+    """Render scenes with Skia; stop with a detailed error if unsupported."""
 
-class SkiaSvgConverter(SVGConverter):
-    """Render scenes to PNG with Skia; stop with a detailed error if unsupported."""
+    formats = frozenset({"png", "webp", "jpg"})
 
     def __init__(self) -> None:
-        super().__init__()
         self._validated_scene_id: int | None = None
         # One context for every frame this converter renders, so fonts and
         # images stay loaded between frames.
@@ -52,22 +50,29 @@ class SkiaSvgConverter(SVGConverter):
             )
         self._validated_scene_id = id(scene)
 
-    def _convert_to_png(
+    def _write_picture(
         self,
         scene: BaseVScene,
-        output_file: str,
-        frame_time: float | None = 0.0,
-        width_px: int | None = None,
-        height_px: int | None = None,
-    ) -> dict:
-        assert width_px is not None and height_px is not None
+        path: str,
+        format: str,
+        frame_time: float,
+        width: int,
+        height: int,
+        quality: int | None,
+    ) -> None:
+        if format == "webp":
+            # Skia maps WebP quality 100 to lossless (VP8L); None means lossless.
+            encoding, quality = skia.kWEBP, 100 if quality is None else quality
+        elif format == "jpg":
+            if quality is None:
+                raise ConversionError("JPEG needs a quality, 0-100.")
+            encoding = skia.kJPEG
+        else:
+            encoding, quality = skia.kPNG, 100
         self._ensure_supported(scene)
-        image = render_scene_to_image(
-            scene, frame_time or 0.0, width_px, height_px, self._ctx
-        )
-        with open(output_file, "wb") as f:
-            f.write(bytes(image.encodeToData(skia.kPNG, 100)))
-        return {"success": True, "output": output_file}
+        image = render_scene_to_image(scene, frame_time, width, height, self._ctx)
+        with open(path, "wb") as f:
+            f.write(bytes(image.encodeToData(encoding, quality)))
 
     def frame_pixels(
         self, scene: BaseVScene, frame_time: float, width_px: int, height_px: int
@@ -84,56 +89,3 @@ class SkiaSvgConverter(SVGConverter):
         if not image.readPixels(info, pixels, info.minRowBytes(), 0, 0):
             raise RuntimeError("Skia could not read the frame's pixels")
         return pixels
-
-    def _convert_to_webp(
-        self,
-        scene: BaseVScene,
-        output_file: str,
-        frame_time: float | None = 0.0,
-        width_px: int | None = None,
-        height_px: int | None = None,
-        quality: int | None = None,
-    ) -> dict:
-        assert width_px is not None and height_px is not None
-        self._ensure_supported(scene)
-        image = render_scene_to_image(
-            scene, frame_time or 0.0, width_px, height_px, self._ctx
-        )
-        # Skia maps WebP quality 100 to lossless (VP8L); None means lossless.
-        webp_quality = 100 if quality is None else quality
-        with open(output_file, "wb") as f:
-            f.write(bytes(image.encodeToData(skia.kWEBP, webp_quality)))
-        return {"success": True, "output": output_file}
-
-    def _convert_to_jpg(
-        self,
-        scene: BaseVScene,
-        output_file: str,
-        frame_time: float | None = 0.0,
-        width_px: int | None = None,
-        height_px: int | None = None,
-        quality: int | None = None,
-    ) -> dict:
-        assert width_px is not None and height_px is not None
-        if quality is None:
-            return {"success": False, "error": "JPEG needs a quality, 0-100."}
-        self._ensure_supported(scene)
-        image = render_scene_to_image(
-            scene, frame_time or 0.0, width_px, height_px, self._ctx
-        )
-        with open(output_file, "wb") as f:
-            f.write(bytes(image.encodeToData(skia.kJPEG, quality)))
-        return {"success": True, "output": output_file}
-
-    def _convert_to_pdf(
-        self,
-        scene: BaseVScene,
-        output_file: str,
-        frame_time: float | None = 0.0,
-        inch_width: int | None = None,
-        inch_height: int | None = None,
-    ) -> dict:
-        return {
-            "success": False,
-            "error": "SkiaSvgConverter renders PNG only (no PDF).",
-        }

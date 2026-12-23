@@ -16,6 +16,7 @@ from pathlib import Path
 from svan2d.converter.converter_type import ConverterType
 from svan2d.core.logger import get_logger
 from svan2d.core.mutable_point2d import reset_point_pool
+from svan2d.vscene.base_vscene import BaseVScene
 from svan2d.vscene.render_session import RenderSession
 
 logger = get_logger()
@@ -59,7 +60,7 @@ class VSceneExporter:
 
     def __init__(
         self,
-        scene,
+        scene: BaseVScene,
         output_dir: str | None = ".",
         converter: ConverterType = ConverterType.PLAYWRIGHT_HTTP,
         timestamp_files: bool = False,
@@ -67,7 +68,7 @@ class VSceneExporter:
         """Initialize exporter
 
         Args:
-            scene: The VScene to export.
+            scene: The VScene, VSceneComposite or VSceneSequence to export.
             output_dir: Directory to save exported files.
             converter: ConverterType enum for PNG/PDF conversion.
             timestamp_files: Whether to prefix filenames with timestamps.
@@ -323,8 +324,8 @@ class VSceneExporter:
         *,
         time_range: tuple[float, float] = (0.0, 1.0),
         render_scale: float | None = None,
-        width: int | None = None,
-        height: int | None = None,
+        width: float | None = None,
+        height: float | None = None,
     ) -> Generator[tuple[int, float, str], None, None]:
         """Generate SVG content for each frame.
 
@@ -428,7 +429,6 @@ class VSceneExporter:
         if "svg" in formats:
             svg_path = self._generate_output_path(filename, ".svg")
             self.scene.to_svg(filename=str(svg_path), frame_time=frame_time)
-            logger.info(f'SVG exported to "{svg_path}"')
             files["svg"] = str(svg_path)
 
         # Handle PNG/PDF exports (via converter)

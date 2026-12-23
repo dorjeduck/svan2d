@@ -10,7 +10,7 @@ from svan2d.converter.svg_converter import SVGConverter
 from svan2d.core.logger import get_logger
 
 if TYPE_CHECKING:
-    from svan2d.vscene.vscene import VScene
+    from svan2d.vscene.base_vscene import BaseVScene
 
 logger = get_logger()
 
@@ -53,7 +53,7 @@ class PlaywrightHttpSvgConverter(SVGConverter):
 
     def _convert(
         self,
-        scene: VScene,
+        scene: BaseVScene,
         output: dict,
         frame_time: float | None = 0.0,
         formats: list | None = ["png", "pdf"],

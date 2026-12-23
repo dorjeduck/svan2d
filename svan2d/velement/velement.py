@@ -183,9 +183,16 @@ class VElement(BaseVElement, KeystateBuilder):
         return state
 
     def render_state(
-        self, state: State, drawing: dw.Drawing | None = None
+        self,
+        state: State,
+        drawing: dw.Drawing | None = None,
+        *,
+        t: float | None = None,
     ) -> dw.DrawingElement | None:
-        """Render a pre-computed state directly (avoids re-interpolation)."""
+        """Render a pre-computed state directly (avoids re-interpolation).
+
+        What it looks like is all in its state, whatever `t` is.
+        """
         if state is None:
             return None
 

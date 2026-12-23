@@ -25,7 +25,7 @@ from svan2d.skia.scene import render_scene_to_image
 from svan2d.skia.support import check_scene
 
 if TYPE_CHECKING:
-    from svan2d.vscene.vscene import VScene
+    from svan2d.vscene.base_vscene import BaseVScene
 
 logger = get_logger()
 
@@ -40,7 +40,7 @@ class SkiaSvgConverter(SVGConverter):
         # images stay loaded between frames.
         self._ctx = SkiaContext()
 
-    def _ensure_supported(self, scene: "VScene") -> None:
+    def _ensure_supported(self, scene: BaseVScene) -> None:
         """Validate the scene once per instance. Raises SkiaUnsupported with detail."""
         if self._validated_scene_id == id(scene):
             return
@@ -54,7 +54,7 @@ class SkiaSvgConverter(SVGConverter):
 
     def _convert_to_png(
         self,
-        scene: "VScene",
+        scene: BaseVScene,
         output_file: str,
         frame_time: float | None = 0.0,
         width_px: int | None = None,
@@ -70,7 +70,7 @@ class SkiaSvgConverter(SVGConverter):
         return {"success": True, "output": output_file}
 
     def frame_pixels(
-        self, scene: "VScene", frame_time: float, width_px: int, height_px: int
+        self, scene: BaseVScene, frame_time: float, width_px: int, height_px: int
     ) -> bytearray:
         """One frame's pixels, for streaming frames into a video instead of
         writing them out: RGBA, row by row, not premultiplied — what a PNG of
@@ -87,7 +87,7 @@ class SkiaSvgConverter(SVGConverter):
 
     def _convert_to_webp(
         self,
-        scene: "VScene",
+        scene: BaseVScene,
         output_file: str,
         frame_time: float | None = 0.0,
         width_px: int | None = None,
@@ -107,7 +107,7 @@ class SkiaSvgConverter(SVGConverter):
 
     def _convert_to_jpg(
         self,
-        scene: "VScene",
+        scene: BaseVScene,
         output_file: str,
         frame_time: float | None = 0.0,
         width_px: int | None = None,
@@ -127,7 +127,7 @@ class SkiaSvgConverter(SVGConverter):
 
     def _convert_to_pdf(
         self,
-        scene: "VScene",
+        scene: BaseVScene,
         output_file: str,
         frame_time: float | None = 0.0,
         inch_width: int | None = None,

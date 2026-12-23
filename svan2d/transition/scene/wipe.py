@@ -14,7 +14,7 @@ from .base import RenderContext, SceneTransition
 from .registry import skia_transition
 
 if TYPE_CHECKING:
-    from svan2d.vscene import VScene
+    from svan2d.vscene.base_vscene import BaseVScene
 
 
 WipeDirection = Literal["left", "right", "up", "down"]
@@ -62,8 +62,8 @@ class Wipe(SceneTransition):
 
     def composite(
         self,
-        scene_out: "VScene",
-        scene_in: "VScene",
+        scene_out: BaseVScene,
+        scene_in: BaseVScene,
         progress: float,
         time_out: float,
         time_in: float,
@@ -178,17 +178,17 @@ class Wipe(SceneTransition):
 
     @staticmethod
     def _get_background_color(
-        scene_out: "VScene",
-        scene_in: "VScene",
+        scene_out: BaseVScene,
+        scene_in: BaseVScene,
     ) -> Color | None:
         """Get a background color from the scenes for the composite drawing.
 
         Uses the outgoing scene's background, falling back to incoming.
         """
-        bg = getattr(scene_out, "background", None)
+        bg = scene_out.background
         if bg is not None:
             return bg
-        return getattr(scene_in, "background", None)
+        return scene_in.background
 
     def __repr__(self) -> str:
         return f"Wipe(direction='{self.direction}', duration={self.duration})"

@@ -18,13 +18,17 @@ from svan2d.skia.clipping import clip_states_of, mask_states_of
 from svan2d.skia.filters import supports_filter
 from svan2d.skia.gradients import supports_gradient
 from svan2d.velement.builder import KeystateBuilder
+from svan2d.velement.velement import VElement
+from svan2d.velement.velement_group import VElementGroup
+from svan2d.vscene.base_vscene import BaseVScene
 
 if TYPE_CHECKING:
     from svan2d.primitive.state.base import State
+    from svan2d.velement.base_velement import BaseVElement
     from svan2d.vscene.vscene import VScene
 
 
-def check_scene(scene) -> list[str]:
+def check_scene(scene: BaseVScene) -> list[str]:
     """Return reasons the scene cannot be rendered by Skia (empty == fully supported).
 
     Takes a VScene, VSceneComposite or VSceneSequence; composites and sequences
@@ -42,8 +46,9 @@ def check_scene(scene) -> list[str]:
     return reasons
 
 
-def _check_any_scene(scene, add) -> None:
+def _check_any_scene(scene: BaseVScene, add) -> None:
     from svan2d.transition.scene.registry import get_skia_transition_class
+    from svan2d.vscene.vscene import VScene
     from svan2d.vscene.vscene_composite import VSceneComposite
     from svan2d.vscene.vscene_sequence import VSceneSequence, _TransitionEntry
 
@@ -57,8 +62,10 @@ def _check_any_scene(scene, add) -> None:
                     add(f"no Skia version of transition {type(entry.transition).__name__}")
             else:
                 _check_any_scene(entry.scene, add)
-    else:
+    elif isinstance(scene, VScene):
         _check_vscene(scene, add)
+    else:
+        add(f"no Skia version of scene {type(scene).__name__}")
 
 
 def _check_vscene(scene: "VScene", add) -> None:
@@ -70,11 +77,11 @@ def _check_vscene(scene: "VScene", add) -> None:
     )
     # A pause is only a time mapping; what it can bring is an overlay, whose
     # content must be supported like the rest.
-    for descriptor in getattr(scene, "_pauses", None) or []:
+    for descriptor in scene._pauses:
         overlay = descriptor.overlay
         if overlay is None:
             continue
-        if hasattr(overlay, "to_drawing"):
+        if isinstance(overlay, BaseVScene):
             _check_any_scene(overlay, add)
         else:
             _check_element(overlay, add)
@@ -83,9 +90,9 @@ def _check_vscene(scene: "VScene", add) -> None:
         _check_element(element, add)
 
 
-def _check_element(element, add) -> None:
+def _check_element(element: "BaseVElement", add) -> None:
     # VElementGroup: recurse into children; its own state is transform-only.
-    if hasattr(element, "elements"):
+    if isinstance(element, VElementGroup):
         for group_state in _element_states(element):
             # A group's drawing applies no filter, not even one Skia has.
             if group_state.filter is not None:
@@ -96,12 +103,13 @@ def _check_element(element, add) -> None:
             _check_element(child, add)
         return
 
-    _check_attachments(element, add)
-
     # An explicit per-element Skia renderer (e.g. a PathVariantsSkiaRenderer
     # carrying its variant) satisfies the renderer requirement on its own, the
     # way scene.py prefers element._skia_renderer over the registry.
-    has_renderer = getattr(element, "_skia_renderer", None) is not None
+    has_renderer = False
+    if isinstance(element, VElement):
+        _check_attachments(element, add)
+        has_renderer = element._skia_renderer is not None
     for state in _element_states(element):
         _check_state(state, add, has_renderer=has_renderer)
 
@@ -136,14 +144,13 @@ def _check_state_features(state: "State", add) -> None:
         add(f"{type(state).__name__}: pattern")
 
 
-def _check_attachments(element, add) -> None:
+def _check_attachments(element: VElement | VElementGroup, add) -> None:
     """Clips and a mask attached to a VElement or VElementGroup (.clip()/.mask())."""
-    for clip_element in getattr(element, "clip_elements", None) or []:
+    for clip_element in element.clip_elements:
         for state in _element_states(clip_element):
             _check_clips_and_masks([state], [], add)
-    mask_element = getattr(element, "mask_element", None)
-    if mask_element is not None:
-        for state in _element_states(mask_element):
+    if element.mask_element is not None:
+        for state in _element_states(element.mask_element):
             _check_clips_and_masks([], [state], add)
 
 

@@ -22,7 +22,12 @@ from svan2d.transition.pause import (
     local_pause_t,
     pause_opacity,
 )
-from svan2d.velement.base_velement import _UNSET, _Unset
+from svan2d.velement.base_velement import (
+    _UNSET,
+    BaseVElement,
+    _Unset,
+    require_element,
+)
 from svan2d.velement.builder import KeystateBuilder
 from svan2d.vscene import camera as camera_mod, rendering as rendering_mod
 
@@ -33,21 +38,19 @@ EasingFunc: TypeAlias = Callable[[float], float]
 ScaleFunc: TypeAlias = Callable[[float], float]  # t -> scale
 OffsetFunc: TypeAlias = Callable[[float], Point2D]  # t -> Point2D
 RotationFunc: TypeAlias = Callable[[float], float]  # t -> degrees
+from svan2d.vscene.base_vscene import BaseVScene
 from svan2d.vscene.camera_state import CameraState
 from svan2d.vscene.render_session import RenderSession
 
 if TYPE_CHECKING:
     from svan2d.primitive.state.base import State
-    from svan2d.velement import VElement, VElementGroup
+    from svan2d.transition.pause.pause_descriptor import PauseOverlay
 
-
-# Type alias for any renderable element
-RenderableElement: TypeAlias = "VElement | VElementGroup"
 
 logger = get_logger()
 
 
-class VScene:
+class VScene(BaseVScene):
     """Manages multiple animated elements and generates frames for animation
 
     A scene coordinates the rendering of multiple elements at specific time points,
@@ -57,6 +60,12 @@ class VScene:
         Default values for width, height, and background can be customized via
         svan2d.toml configuration file. See svan2d.config documentation.
     """
+
+    # BaseVScene's properties as plain attributes, which __init__ sets
+    width: float = 0.0
+    height: float = 0.0
+    origin: Origin = Origin.CENTER
+    background: Color | None = None
 
     def __init__(
         self,
@@ -130,15 +139,15 @@ class VScene:
                 f"background_opacity must be 0.0-1.0, got {_background_opacity}"
             )
 
-        self.width = _width
-        self.height = _height
-        self.origin = _origin
+        self.width = _width  # pyright: ignore[reportIncompatibleMethodOverride]
+        self.height = _height  # pyright: ignore[reportIncompatibleMethodOverride]
+        self.origin = _origin  # pyright: ignore[reportIncompatibleMethodOverride]
 
         # Parse background color
         if isinstance(_background, str) and _background.lower() == "none":
-            self.background: Color | None = None
+            self.background = None
         else:
-            self.background = _background
+            self.background = _background  # pyright: ignore[reportIncompatibleMethodOverride]
 
         self.background_opacity = _background_opacity
 
@@ -159,7 +168,7 @@ class VScene:
         self.reverse = reverse
 
         # Elements list
-        self.elements: list[RenderableElement] = []
+        self.elements: list[BaseVElement] = []
 
         # Pause descriptors. Set via add_pause(). When non-empty, an effective
         # pause-piecewise easing is composed with the user-supplied
@@ -185,7 +194,7 @@ class VScene:
     def _replace(
         self,
         *,
-        elements: list[RenderableElement] | None = None,
+        elements: list[BaseVElement] | None = None,
         pauses: list[PauseDescriptor] | None = None,
         motion_speeds: list[float] | None | _Unset = _UNSET,
         camera_keystates: list[tuple[CameraState, float, dict | None]] | None = None,
@@ -258,7 +267,7 @@ class VScene:
     # Element Management
     # ========================================================================
 
-    def add_element(self, element: RenderableElement) -> "VScene":
+    def add_element(self, element: BaseVElement) -> "VScene":
         """Add an element or group to the scene. Returns new VScene.
 
         Args:
@@ -266,10 +275,13 @@ class VScene:
 
         Returns:
             New VScene with the element added
-        """
-        return self._replace(elements=self.elements + [element])
 
-    def add_elements(self, elements: Sequence[RenderableElement]) -> "VScene":
+        Raises:
+            TypeError: If it is not an element
+        """
+        return self.add_elements([element])
+
+    def add_elements(self, elements: Sequence[BaseVElement]) -> "VScene":
         """Add multiple elements or groups to the scene. Returns new VScene.
 
         Args:
@@ -277,10 +289,15 @@ class VScene:
 
         Returns:
             New VScene with elements added
-        """
-        return self._replace(elements=self.elements + list(elements))
 
-    def remove_element(self, element: RenderableElement) -> "VScene":
+        Raises:
+            TypeError: If one of them is not an element
+        """
+        return self._replace(
+            elements=self.elements + [require_element(e) for e in elements]
+        )
+
+    def remove_element(self, element: BaseVElement) -> "VScene":
         """Remove specific element from scene. Returns new VScene.
 
         Args:
@@ -316,7 +333,7 @@ class VScene:
         self,
         at: float,
         fraction: float,
-        overlay: "RenderableElement | VScene | None" = None,
+        overlay: PauseOverlay | None = None,
         fade: float = 0.0,
     ) -> "VScene":
         """Add a pause to the timeline. Returns new VScene.
@@ -725,11 +742,8 @@ class VScene:
         # Pre-compute interpolated states once for all elements
         element_states = []
         for element in self.elements:
-            if hasattr(element, "get_frame"):
-                state = session.state_at(element, frame_time)
-                element_states.append((element, state))
-            else:
-                element_states.append((element, None))
+            state = session.state_at(element, frame_time)
+            element_states.append((element, state))
 
         # Sort by z_index using pre-computed states
         def get_z_index(elem_state_tuple) -> float:
@@ -788,7 +802,7 @@ class VScene:
 
     def _render_pause_overlay(
         self,
-        overlay: "RenderableElement | VScene",
+        overlay: PauseOverlay,
         local_t: float,
         opacity: float,
         drawing: dw.Drawing,
@@ -797,15 +811,13 @@ class VScene:
     ) -> dw.Group | None:
         """Render a pause overlay into a Group with the given opacity.
 
-        Sub-scenes (anything with `to_drawing`) are rendered at `frame_time =
-        local_t` and their elements are wrapped in an opacity Group. Elements
-        (anything with `get_frame` + `render_state`) are queried at `local_t`
-        and rendered at the output scale, as the main element pass is. The
-        returned Group is the caller's responsibility to append to the parent
-        drawing.
+        Sub-scenes are rendered at `frame_time = local_t` and their elements
+        are wrapped in an opacity Group. Elements are queried at `local_t` and
+        rendered at the output scale, as the main element pass is. The returned
+        Group is the caller's responsibility to append to the parent drawing.
         """
-        if hasattr(overlay, "to_drawing"):
-            child_drawing = overlay.to_drawing(  # type: ignore[union-attr]
+        if isinstance(overlay, BaseVScene):
+            child_drawing = overlay.to_drawing(
                 frame_time=local_t, render_scale=render_scale, session=session
             )
             wrapper = dw.Group(opacity=opacity)
@@ -816,64 +828,19 @@ class VScene:
                 drawing.append_def(child_def)
             return wrapper
 
-        if hasattr(overlay, "get_frame") and hasattr(overlay, "render_state"):
-            state = session.state_at(overlay, local_t)
-            if state is None:
-                return None
-            rendered = session.render(overlay, state, local_t, drawing)
-            if rendered is None:
-                return None
-            if render_scale != 1.0:
-                scaled = dw.Group(transform=f"scale({render_scale})")
-                scaled.append(rendered)
-                rendered = scaled
-            wrapper = dw.Group(opacity=opacity)
-            wrapper.append(rendered)
-            return wrapper
-
-        return None
-
-    def to_svg(
-        self,
-        frame_time: float = 0.0,
-        render_scale: float = 1.0,
-        width: float | None = None,
-        height: float | None = None,
-        filename: str | None = None,
-        log: bool = True,
-        session: RenderSession | None = None,
-    ) -> str:
-        """Render the scene to SVG string at specified time.
-
-        Args:
-            frame_time: Time point to render (0.0 to 1.0)
-            render_scale: Additional scale factor for rendering
-            width: Optional width override (in pixels)
-            height: Optional height override (in pixels)
-            filename: Optional filename to save SVG to
-            log: Whether to log the save operation
-            session: Render session of the run, as for to_drawing
-
-        Returns:
-            SVG string
-
-        Raises:
-            ValueError: If frame_time is outside [0.0, 1.0]
-        """
-        drawing = self.to_drawing(
-            frame_time=frame_time,
-            render_scale=render_scale,
-            width=width,
-            height=height,
-            session=session,
-        )
-
-        svg_string: str = drawing.as_svg()  # type: ignore[assignment]
-
-        if filename:
-            drawing.save_svg(filename)
-
-        return svg_string
+        state = session.state_at(overlay, local_t)
+        if state is None:
+            return None
+        rendered = session.render(overlay, state, local_t, drawing)
+        if rendered is None:
+            return None
+        if render_scale != 1.0:
+            scaled = dw.Group(transform=f"scale({render_scale})")
+            scaled.append(rendered)
+            rendered = scaled
+        wrapper = dw.Group(opacity=opacity)
+        wrapper.append(rendered)
+        return wrapper
 
     # ========================================================================
     # Helper Methods

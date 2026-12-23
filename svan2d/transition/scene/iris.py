@@ -14,7 +14,7 @@ from .base import RenderContext, SceneTransition
 from .registry import skia_transition
 
 if TYPE_CHECKING:
-    from svan2d.vscene import VScene
+    from svan2d.vscene.base_vscene import BaseVScene
 
 
 IrisDirection = Literal["open", "close"]
@@ -64,8 +64,8 @@ class Iris(SceneTransition):
 
     def composite(
         self,
-        scene_out: "VScene",
-        scene_in: "VScene",
+        scene_out: BaseVScene,
+        scene_in: BaseVScene,
         progress: float,
         time_out: float,
         time_in: float,

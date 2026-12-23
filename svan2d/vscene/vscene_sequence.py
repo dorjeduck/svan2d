@@ -11,22 +11,20 @@ from typing import TYPE_CHECKING
 
 import drawsvg as dw
 
-from svan2d.core import get_logger
 from svan2d.core.enums import Origin
 from svan2d.transition.scene.base import RenderContext, SceneTransition
+from svan2d.vscene.base_vscene import BaseVScene, require_scene
 
 if TYPE_CHECKING:
-    from svan2d.vscene import VScene
+    from svan2d.core.color import Color
     from svan2d.vscene.render_session import RenderSession
-
-logger = get_logger()
 
 
 @dataclass
 class _SceneEntry:
     """Internal representation of a scene in the sequence."""
 
-    scene: "VScene"
+    scene: BaseVScene
     duration: float  # Relative duration (will be normalized)
 
 
@@ -43,9 +41,9 @@ class _TimeSegment:
 
     start: float  # Global start time (0.0-1.0)
     end: float  # Global end time (0.0-1.0)
-    scene: "VScene | None" = None
-    scene_out: "VScene | None" = None
-    scene_in: "VScene | None" = None
+    scene: BaseVScene | None = None
+    scene_out: BaseVScene | None = None
+    scene_in: BaseVScene | None = None
     transition: SceneTransition | None = None
     is_transition: bool = False
     # For overlapping transitions: store scene time ranges for continuous mapping
@@ -59,17 +57,17 @@ class _Frame:
     transition between two scenes at theirs, with the transition's eased
     progress. The SVG and the Skia route both draw from it."""
 
-    scene: "VScene | None" = None
+    scene: BaseVScene | None = None
     time: float = 0.0
     transition: SceneTransition | None = None
-    scene_out: "VScene | None" = None
-    scene_in: "VScene | None" = None
+    scene_out: BaseVScene | None = None
+    scene_in: BaseVScene | None = None
     progress: float = 0.0
     time_out: float = 0.0
     time_in: float = 0.0
 
 
-class VSceneSequence:
+class VSceneSequence(BaseVScene):
     """Sequence of VScenes with transitions between them.
 
     VSceneSequence provides a builder API for combining multiple scenes
@@ -125,11 +123,11 @@ class VSceneSequence:
         new._origin = self._origin
         return new
 
-    def scene(self, scene: "VScene", duration: float = 1.0) -> "VSceneSequence":
+    def scene(self, scene: BaseVScene, duration: float = 1.0) -> "VSceneSequence":
         """Add a scene to the sequence. Returns new VSceneSequence.
 
         Args:
-            scene: The VScene to add
+            scene: The scene to add
             duration: Relative duration weight for this scene
 
         Returns:
@@ -138,11 +136,14 @@ class VSceneSequence:
         Raises:
             ValueError: If duration is not positive or if a scene follows
                        another scene without a transition
+            TypeError: If it is not a scene
         """
         if duration <= 0:
             raise ValueError(f"duration must be positive, got {duration}")
 
-        new_entries = self._entries + [_SceneEntry(scene=scene, duration=duration)]
+        new_entries = self._entries + [
+            _SceneEntry(scene=require_scene(scene), duration=duration)
+        ]
         return self._replace(entries=new_entries)
 
     def transition(self, transition: SceneTransition) -> "VSceneSequence":
@@ -200,6 +201,11 @@ class VSceneSequence:
             if isinstance(entry, _SceneEntry):
                 return Origin(entry.scene.origin)
         return Origin.CENTER  # Default fallback
+
+    @property
+    def background(self) -> Color | None:
+        """None: each scene brings its own."""
+        return None
 
     def _compute_segments(self) -> list[_TimeSegment]:
         """Compute time segments for all scenes and transitions.
@@ -508,47 +514,6 @@ class VSceneSequence:
             scene=segment.scene,
             time=self._map_time_to_scene(frame_time, segment),
         )
-
-    def to_svg(
-        self,
-        frame_time: float = 0.0,
-        render_scale: float = 1.0,
-        width: float | None = None,
-        height: float | None = None,
-        filename: str | None = None,
-        log: bool = True,
-        session: RenderSession | None = None,
-    ) -> str:
-        """Render the sequence to SVG at a specific time point.
-
-        Args:
-            frame_time: Time point to render (0.0 to 1.0)
-            render_scale: Scale factor for rendering
-            width: Output width in pixels, as for VScene.to_drawing: the
-                scenes and transitions fill it (default: width * render_scale)
-            height: Output height in pixels, likewise
-            filename: Optional filename to save SVG to
-            log: Whether to log the save operation
-            session: Render session of the run, as for VScene.to_drawing
-
-        Returns:
-            SVG string
-        """
-        drawing = self.to_drawing(
-            frame_time=frame_time,
-            render_scale=render_scale,
-            width=width,
-            height=height,
-            session=session,
-        )
-        svg_string: str = drawing.as_svg()  # type: ignore[assignment]
-
-        if filename:
-            drawing.save_svg(filename)
-            if log:
-                logger.info(f'SVG exported to "{filename}"')
-
-        return svg_string
 
     def __repr__(self) -> str:
         scene_count = sum(1 for e in self._entries if isinstance(e, _SceneEntry))

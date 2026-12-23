@@ -6,26 +6,19 @@ scaling. Composites are nestable and work seamlessly with VSceneSequence.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal, TypeAlias
+from typing import TYPE_CHECKING, Literal, Sequence
 
 import drawsvg as dw
 
-from svan2d.core import get_logger
 from svan2d.core.color import Color
 from svan2d.core.enums import Origin
+from svan2d.vscene.base_vscene import BaseVScene, require_scene
 
 if TYPE_CHECKING:
     from svan2d.vscene.render_session import RenderSession
-    from svan2d.vscene.vscene import VScene
-    from svan2d.vscene.vscene_sequence import VSceneSequence
-
-logger = get_logger()
-
-# Type alias for composable scene types
-ComposableScene: TypeAlias = "VScene | VSceneSequence | VSceneComposite"
 
 
-class VSceneComposite:
+class VSceneComposite(BaseVScene):
     """Spatial composition of multiple scenes.
 
     VSceneComposite stacks multiple scenes horizontally, vertically, or as
@@ -52,7 +45,7 @@ class VSceneComposite:
 
     def __init__(
         self,
-        scenes: list[ComposableScene],
+        scenes: Sequence[BaseVScene],
         direction: Literal["horizontal", "vertical", "overlay"] = "horizontal",
         gap: float = 0.0,
         origin: Origin | None = None,
@@ -69,6 +62,7 @@ class VSceneComposite:
 
         Raises:
             ValueError: If scenes list is empty or direction is invalid
+            TypeError: If one of them is not a scene
         """
         if not scenes:
             raise ValueError("Cannot create composite with empty scenes list")
@@ -78,7 +72,7 @@ class VSceneComposite:
                 f"direction must be 'horizontal', 'vertical', or 'overlay', got '{direction}'"
             )
 
-        self._scenes = list(scenes)
+        self._scenes = [require_scene(scene) for scene in scenes]
         self._direction: Literal["horizontal", "vertical", "overlay"] = direction
         self._gap = gap
         self._origin_override = origin
@@ -87,8 +81,7 @@ class VSceneComposite:
         if background is not None:
             self._background: Color | None = background
         else:
-            first_scene = self._scenes[0]
-            self._background = getattr(first_scene, "background", None)
+            self._background = self._scenes[0].background
 
         # Compute scales and dimensions
         self._scales: list[float] = []
@@ -167,7 +160,7 @@ class VSceneComposite:
         return self._gap
 
     @property
-    def scenes(self) -> list[ComposableScene]:
+    def scenes(self) -> list[BaseVScene]:
         """Get the list of composed scenes."""
         return list(self._scenes)
 
@@ -301,43 +294,6 @@ class VSceneComposite:
             drawing.append(group)
 
         return drawing
-
-    def to_svg(
-        self,
-        frame_time: float = 0.0,
-        render_scale: float = 1.0,
-        width: float | None = None,
-        height: float | None = None,
-        filename: str | None = None,
-        log: bool = True,
-        session: RenderSession | None = None,
-    ) -> str:
-        """Render the composite to SVG at a specific time point.
-
-        Args:
-            frame_time: Time point to render (0.0 to 1.0).
-            render_scale: Scale factor for rendering.
-            width: Override output width.
-            height: Override output height.
-            filename: Optional filename to save SVG to.
-            log: Whether to log the save operation.
-            session: Render session of the run, as for VScene.to_drawing.
-        """
-        drawing = self.to_drawing(
-            frame_time=frame_time,
-            render_scale=render_scale,
-            width=width,
-            height=height,
-            session=session,
-        )
-        svg_string: str = drawing.as_svg()  # type: ignore[assignment]
-
-        if filename:
-            drawing.save_svg(filename)
-            if log:
-                logger.info(f'SVG exported to "{filename}"')
-
-        return svg_string
 
     def __repr__(self) -> str:
         return (

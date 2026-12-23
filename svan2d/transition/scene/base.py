@@ -16,7 +16,7 @@ from svan2d.core.enums import Origin
 from svan2d.transition.easing import linear
 
 if TYPE_CHECKING:
-    from svan2d.vscene import VScene
+    from svan2d.vscene.base_vscene import BaseVScene
     from svan2d.vscene.render_session import RenderSession
 
 
@@ -86,8 +86,8 @@ class SceneTransition(ABC):
     @abstractmethod
     def composite(
         self,
-        scene_out: "VScene",
-        scene_in: "VScene",
+        scene_out: BaseVScene,
+        scene_in: BaseVScene,
         progress: float,
         time_out: float,
         time_in: float,
@@ -129,7 +129,7 @@ class SceneTransition(ABC):
         self,
         drawing: dw.Drawing,
         target: dw.Drawing | dw.Group,
-        scene: "VScene",
+        scene: BaseVScene,
         frame_time: float,
         ctx: RenderContext,
     ) -> None:

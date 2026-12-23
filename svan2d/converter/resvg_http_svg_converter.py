@@ -10,7 +10,7 @@ from svan2d.converter.svg_converter import SVGConverter
 from svan2d.core.logger import get_logger
 
 if TYPE_CHECKING:
-    from svan2d.vscene.vscene import VScene
+    from svan2d.vscene.base_vscene import BaseVScene
 
 logger = get_logger()
 
@@ -46,7 +46,7 @@ class ResvgHttpSvgConverter(SVGConverter):
 
     def _convert_to_png(
         self,
-        scene: VScene,
+        scene: BaseVScene,
         output_file: str,
         frame_time: float | None = 0.0,
         width_px: int | None = None,
@@ -66,7 +66,7 @@ class ResvgHttpSvgConverter(SVGConverter):
 
     def _convert_to_pdf(
         self,
-        scene: VScene,
+        scene: BaseVScene,
         output_file: str,
         frame_time: float | None = 0.0,
         inch_width: int | None = None,
@@ -79,7 +79,7 @@ class ResvgHttpSvgConverter(SVGConverter):
 
     def _convert_to_webp(
         self,
-        scene: VScene,
+        scene: BaseVScene,
         output_file: str,
         frame_time: float | None = 0.0,
         width_px: int | None = None,

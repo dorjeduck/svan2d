@@ -2,8 +2,8 @@
 
 
 from svan2d.config import ConfigKey, get_config
+from svan2d.vscene.base_vscene import BaseVScene
 from svan2d.vscene.render_session import RenderSession
-from svan2d.vscene.vscene import VScene
 
 from .color_schemes import get_color_scheme
 
@@ -15,11 +15,11 @@ class PreviewRenderer:
     interactive animation previews with playback controls.
     """
 
-    def __init__(self, vscene: VScene):
-        """Initialize with a VScene instance
+    def __init__(self, vscene: BaseVScene):
+        """Initialize with a scene
 
         Args:
-            vscene: The VScene instance to display
+            vscene: The scene to display
         """
         self.vscene = vscene
 

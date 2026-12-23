@@ -13,7 +13,7 @@ from .base import RenderContext, SceneTransition
 from .registry import skia_transition
 
 if TYPE_CHECKING:
-    from svan2d.vscene import VScene
+    from svan2d.vscene.base_vscene import BaseVScene
 
 
 ZoomDirection = Literal["in", "out"]
@@ -62,8 +62,8 @@ class Zoom(SceneTransition):
 
     def composite(
         self,
-        scene_out: "VScene",
-        scene_in: "VScene",
+        scene_out: BaseVScene,
+        scene_in: BaseVScene,
         progress: float,
         time_out: float,
         time_in: float,
@@ -121,8 +121,8 @@ class Zoom(SceneTransition):
 
     def _get_interpolated_background(
         self,
-        scene_out: "VScene",
-        scene_in: "VScene",
+        scene_out: BaseVScene,
+        scene_in: BaseVScene,
         progress: float,
     ) -> Color | None:
         """Get interpolated background color between two scenes.
@@ -135,8 +135,8 @@ class Zoom(SceneTransition):
         Returns:
             Interpolated Color, or None if both scenes have no background
         """
-        bg_out = getattr(scene_out, "background", None)
-        bg_in = getattr(scene_in, "background", None)
+        bg_out = scene_out.background
+        bg_in = scene_in.background
 
         if bg_out is None and bg_in is None:
             return None

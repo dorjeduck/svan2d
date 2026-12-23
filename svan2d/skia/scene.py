@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import dataclasses
 import math
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Sequence, cast
 
 import skia
 
@@ -25,8 +25,12 @@ from svan2d.skia.clipping import clip_states_of, draw_clipped, mask_states_of
 from svan2d.transition.pause import local_pause_t, pause_opacity
 from svan2d.transition.scene.base import RenderContext
 from svan2d.transition.scene.registry import get_skia_transition
+from svan2d.velement.velement import VElement
+from svan2d.velement.velement_group import VElementGroup
+from svan2d.vscene.base_vscene import BaseVScene
 
 if TYPE_CHECKING:
+    from svan2d.velement.base_velement import BaseVElement
     from svan2d.velement.velement_group import VElementGroupState
     from svan2d.vscene.camera_state import CameraState
     from svan2d.vscene.vscene import VScene
@@ -35,7 +39,7 @@ if TYPE_CHECKING:
 
 
 def render_scene_to_image(
-    scene,
+    scene: BaseVScene,
     frame_time: float,
     width_px: int,
     height_px: int,
@@ -67,7 +71,7 @@ def render_scene_to_image(
 
 def draw_scene(
     canvas: skia.Canvas,
-    scene,
+    scene: BaseVScene,
     frame_time: float,
     ctx: SkiaContext,
     render_scale: float = 1.0,
@@ -84,7 +88,10 @@ def draw_scene(
     elif isinstance(scene, VSceneSequence):
         _draw_sequence(canvas, scene, frame_time, ctx, render_scale, width, height)
     else:
-        _draw_vscene(canvas, scene, frame_time, ctx, render_scale, width, height)
+        # What is none of the three, check_scene has rejected
+        _draw_vscene(
+            canvas, cast("VScene", scene), frame_time, ctx, render_scale, width, height
+        )
 
 
 def _draw_background(canvas, color, opacity: float, origin, ww: float, hh: float) -> None:
@@ -168,7 +175,7 @@ def _draw_pause_overlays(
         local_t = local_pause_t(raw_t, window)
         canvas.saveLayerAlpha(None, int(round(opacity * 255)))
         try:
-            if hasattr(descriptor.overlay, "to_drawing"):
+            if isinstance(descriptor.overlay, BaseVScene):
                 # A sub-scene at the output scale, as to_drawing(render_scale=)
                 # renders it.
                 draw_scene(canvas, descriptor.overlay, local_t, ctx, render_scale)
@@ -269,9 +276,12 @@ def _draw_sequence(
     frame = sequence._frame_at(frame_time)
 
     if frame.transition is None:
+        assert frame.scene is not None
         draw_scene(canvas, frame.scene, frame.time, ctx, render_scale, width, height)
         return
 
+    scene_out, scene_in = frame.scene_out, frame.scene_in
+    assert scene_out is not None and scene_in is not None
     ww = width if width is not None else sequence.width * render_scale
     hh = height if height is not None else sequence.height * render_scale
     render_ctx = RenderContext(
@@ -283,30 +293,31 @@ def _draw_sequence(
     get_skia_transition(frame.transition).draw(
         canvas,
         frame.transition,
-        frame.scene_out,
-        frame.scene_in,
-        lambda: draw_scene(canvas, frame.scene_out, frame.time_out, ctx, render_scale, ww, hh),
-        lambda: draw_scene(canvas, frame.scene_in, frame.time_in, ctx, render_scale, ww, hh),
+        scene_out,
+        scene_in,
+        lambda: draw_scene(canvas, scene_out, frame.time_out, ctx, render_scale, ww, hh),
+        lambda: draw_scene(canvas, scene_in, frame.time_in, ctx, render_scale, ww, hh),
         frame.progress,
         render_ctx,
     )
 
 
-def _draw_children(canvas, elements, frame_time: float, ctx: SkiaContext) -> None:
+def _draw_children(canvas, elements: "Sequence[BaseVElement]", frame_time: float, ctx: SkiaContext) -> None:
     # Pre-compute states and sort by z_index (mirrors to_drawing).
     pairs = []
     for el in elements:
-        state = el.get_frame(frame_time) if hasattr(el, "get_frame") else None
+        state = el.get_frame(frame_time)
         pairs.append((el, state))
     pairs.sort(key=lambda p: (p[1].z_index if p[1] is not None else 0.0))
 
     for el, state in pairs:
         if state is None:
             continue
-        if hasattr(el, "elements"):  # VElementGroup
+        if isinstance(el, VElementGroup):
             _draw_group(canvas, el, state, frame_time, ctx)
         else:
-            renderer = getattr(el, "_skia_renderer", None) or get_skia_renderer_for_state(state)
+            own: Any = el._skia_renderer if isinstance(el, VElement) else None
+            renderer = own or get_skia_renderer_for_state(state)
             renderer.draw(canvas, state, ctx)
 
 

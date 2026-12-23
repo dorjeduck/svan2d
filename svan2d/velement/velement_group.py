@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Any, Callable, cast
+from typing import TYPE_CHECKING, Any, Callable, Sequence, cast
 
 import drawsvg as dw
 
 from svan2d.primitive.state.base import State
-from svan2d.velement.base_velement import BaseVElement
+from svan2d.velement.base_velement import BaseVElement, require_element
 from svan2d.velement.builder import BuilderState, KeystateBuilder, KeystateTuple
 from svan2d.velement.timeline import Timeline
 
@@ -57,7 +57,7 @@ class VElementGroup(BaseVElement, KeystateBuilder):
     def __init__(
         self,
         state: State | None = None,
-        elements: list[VElement] | None = None,
+        elements: Sequence[BaseVElement] | None = None,
         group_easing: Callable[[float], float] | None = None,
         *,
         # Private params for _replace - don't use directly
@@ -71,7 +71,9 @@ class VElementGroup(BaseVElement, KeystateBuilder):
             elements: Optional initial list of child elements
             group_easing: Optional easing function applied to the group's animation time
         """
-        self.elements: list[VElement] = list(elements) if elements else []
+        self.elements: list[BaseVElement] = [
+            require_element(element) for element in elements or ()
+        ]
         self.group_easing = group_easing
 
         # Clip/mask elements
@@ -125,15 +127,21 @@ class VElementGroup(BaseVElement, KeystateBuilder):
     # Element Management Methods (chainable, immutable)
     # =========================================================================
 
-    def add_element(self, child: "VElement") -> "VElementGroup":
+    def add_element(self, child: BaseVElement) -> "VElementGroup":
         """Add a child element to the group. Returns new VElementGroup."""
-        return self._replace(elements=self.elements + [child])
+        return self.add_elements([child])
 
-    def add_elements(self, elements: list["VElement"]) -> "VElementGroup":
-        """Add multiple child elements to the group. Returns new VElementGroup."""
-        return self._replace(elements=self.elements + list(elements))
+    def add_elements(self, elements: Sequence[BaseVElement]) -> "VElementGroup":
+        """Add multiple child elements to the group. Returns new VElementGroup.
 
-    def remove_element(self, child: "VElement") -> "VElementGroup":
+        Raises:
+            TypeError: If one of them is not an element
+        """
+        return self._replace(
+            elements=self.elements + [require_element(e) for e in elements]
+        )
+
+    def remove_element(self, child: BaseVElement) -> "VElementGroup":
         """Remove a child element from the group. Returns new VElementGroup."""
         if child not in self.elements:
             raise ValueError("Element not found in group")
@@ -143,7 +151,7 @@ class VElementGroup(BaseVElement, KeystateBuilder):
         """Remove all child elements from the group. Returns new VElementGroup."""
         return self._replace(elements=[])
 
-    def get_elements(self) -> list["VElement"]:
+    def get_elements(self) -> list[BaseVElement]:
         """Get the list of child elements."""
         return self.elements.copy()
 
@@ -187,9 +195,6 @@ class VElementGroup(BaseVElement, KeystateBuilder):
 
         if getattr(state, "is_final", False):
             for child in self.elements:
-                if not hasattr(child, "get_frame"):
-                    state = replace(state, is_final=False)
-                    break
                 cs = child.get_frame(t)
                 if cs is None or not getattr(cs, "is_final", False):
                     state = replace(state, is_final=False)
@@ -199,7 +204,7 @@ class VElementGroup(BaseVElement, KeystateBuilder):
 
     def render_state(
         self,
-        state: VElementGroupState,
+        state: State,
         drawing: dw.Drawing | None = None,
         *,
         t: float,
@@ -211,7 +216,9 @@ class VElementGroup(BaseVElement, KeystateBuilder):
         """
         if state is None:
             return None
-        return self._render_group_state(state, self._local_time(t), drawing)
+        return self._render_group_state(
+            cast(VElementGroupState, state), self._local_time(t), drawing
+        )
 
     def is_animatable(self) -> bool:
         """Check if this group can be animated."""
@@ -255,12 +262,9 @@ class VElementGroup(BaseVElement, KeystateBuilder):
         content = dw.Group() if has_clip_or_mask else group
 
         # Sort children by z_index (stable sort preserves insertion order for equal z_index)
-        def get_z_index(element: "VElement") -> float:
-            if hasattr(element, "get_frame"):
-                child_state = element.get_frame(t)
-                if child_state is not None:
-                    return child_state.z_index
-            return 0.0
+        def get_z_index(element: BaseVElement) -> float:
+            child_state = element.get_frame(t)
+            return child_state.z_index if child_state is not None else 0.0
 
         sorted_children = sorted(self.elements, key=get_z_index)
 

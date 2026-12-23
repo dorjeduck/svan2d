@@ -69,46 +69,46 @@ class TestVSceneElementManagement:
 
     def test_add_element(self):
         scene = VScene()
-        mock_element = MagicMock()
+        mock_element = MagicMock(spec=BaseVElement)
         scene = scene.add_element(mock_element)
         assert len(scene.elements) == 1
         assert scene.elements[0] is mock_element
 
     def test_add_elements(self):
         scene = VScene()
-        elements = [MagicMock(), MagicMock(), MagicMock()]
+        elements = [MagicMock(spec=BaseVElement), MagicMock(spec=BaseVElement), MagicMock(spec=BaseVElement)]
         scene = scene.add_elements(elements)
         assert len(scene.elements) == 3
 
     def test_remove_element(self):
         scene = VScene()
-        element = MagicMock()
+        element = MagicMock(spec=BaseVElement)
         scene = scene.add_element(element)
         scene = scene.remove_element(element)
         assert len(scene.elements) == 0
 
     def test_remove_element_not_found(self):
         scene = VScene()
-        element = MagicMock()
+        element = MagicMock(spec=BaseVElement)
         with pytest.raises(ValueError, match="Element not found"):
             scene.remove_element(element)
 
     def test_clear_elements(self):
         scene = VScene()
-        scene = scene.add_elements([MagicMock(), MagicMock()])
+        scene = scene.add_elements([MagicMock(spec=BaseVElement), MagicMock(spec=BaseVElement)])
         scene = scene.clear_elements()
         assert len(scene.elements) == 0
 
     def test_element_count(self):
         scene = VScene()
-        scene = scene.add_elements([MagicMock(), MagicMock()])
+        scene = scene.add_elements([MagicMock(spec=BaseVElement), MagicMock(spec=BaseVElement)])
         assert scene.element_count() == 2
 
     def test_animatable_element_count(self):
         scene = VScene()
-        animatable = MagicMock()
+        animatable = MagicMock(spec=BaseVElement)
         animatable.is_animatable.return_value = True
-        static = MagicMock()
+        static = MagicMock(spec=BaseVElement)
         static.is_animatable.return_value = False
         scene = scene.add_elements([animatable, static])
         assert scene.animatable_element_count() == 1
@@ -156,7 +156,7 @@ class TestVSceneRendering:
 
     def test_to_svg_with_elements(self):
         scene = VScene(width=100, height=100)
-        element = MagicMock()
+        element = MagicMock(spec=BaseVElement)
         element.get_frame.return_value = MagicMock(z_index=0)
         element.render_state.return_value = None
         scene = scene.add_element(element)
@@ -224,7 +224,7 @@ class TestVSceneTimelineEasing:
             return t * 0.5  # Compress timeline
 
         scene = VScene(timeline_easing=ease_half)
-        element = MagicMock()
+        element = MagicMock(spec=BaseVElement)
         element.get_frame.return_value = MagicMock(z_index=0)
         element.render_state.return_value = None
         scene = scene.add_element(element)
@@ -269,6 +269,9 @@ class TestVSceneAnimationTimeRange:
                 return None
 
             def render_at_frame_time(self, t, drawing=None):
+                return None
+
+            def render_state(self, state, drawing=None, *, t):
                 return None
 
             def is_animatable(self):

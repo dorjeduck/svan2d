@@ -6,11 +6,11 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, TypeAlias
 
 if TYPE_CHECKING:
-    from svan2d.velement import VElement
-    from svan2d.vscene.vscene import VScene
+    from svan2d.velement.base_velement import BaseVElement
+    from svan2d.vscene.base_vscene import BaseVScene
 
 
-PauseOverlay: TypeAlias = "VElement | VScene"
+PauseOverlay: TypeAlias = "BaseVElement | BaseVScene"
 
 
 @dataclass(frozen=True)
@@ -44,3 +44,14 @@ class PauseDescriptor:
             )
         if not 0.0 <= self.fade <= 0.5:
             raise ValueError(f"Pause `fade` must be in [0, 0.5], got {self.fade}")
+
+        from svan2d.velement.base_velement import BaseVElement, describe
+        from svan2d.vscene.base_vscene import BaseVScene
+
+        if self.overlay is not None and not isinstance(
+            self.overlay, (BaseVElement, BaseVScene)
+        ):
+            raise TypeError(
+                "Pause `overlay` must be an element or a scene, "
+                f"got {describe(self.overlay)}"
+            )

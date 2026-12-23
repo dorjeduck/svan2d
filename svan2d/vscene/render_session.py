@@ -2,19 +2,17 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, NamedTuple, cast
+from typing import TYPE_CHECKING, NamedTuple
 from weakref import WeakKeyDictionary
 
 from svan2d.velement.builder import KeystateBuilder
 from svan2d.velement.velement import VElement
-from svan2d.velement.velement_group import VElementGroup
 
 if TYPE_CHECKING:
     import drawsvg as dw
 
     from svan2d.primitive.state.base import State
-    from svan2d.velement.velement_group import VElementGroupState
-    from svan2d.vscene.vscene import RenderableElement
+    from svan2d.velement.base_velement import BaseVElement
 
 
 class _Settled(NamedTuple):
@@ -44,18 +42,18 @@ class RenderSession:
     """
 
     def __init__(self) -> None:
-        self._settled: WeakKeyDictionary[RenderableElement, _Settled] = (
+        self._settled: WeakKeyDictionary[BaseVElement, _Settled] = (
             WeakKeyDictionary()
         )
-        self._drawn: WeakKeyDictionary[RenderableElement, _Drawn] = WeakKeyDictionary()
+        self._drawn: WeakKeyDictionary[BaseVElement, _Drawn] = WeakKeyDictionary()
 
-    def state_at(self, element: RenderableElement, t: float) -> State | None:
+    def state_at(self, element: BaseVElement, t: float) -> State | None:
         """The element's state when its scene is at `t`."""
         settled = self._settled_at(element, t)
         return settled.state if settled is not None else element.get_frame(t)
 
     def render(
-        self, element: RenderableElement, state: State, t: float, drawing: dw.Drawing
+        self, element: BaseVElement, state: State, t: float, drawing: dw.Drawing
     ) -> dw.DrawingElement | None:
         """The element drawn in `state`, its state_at `t`, for `drawing`.
 
@@ -70,12 +68,7 @@ class RenderSession:
         rendered = self._drawn_in(element, state)
         if rendered is None:
             num_defs = len(drawing.other_defs)
-            if isinstance(element, VElementGroup):
-                rendered = element.render_state(
-                    cast("VElementGroupState", state), drawing, t=t
-                )
-            else:
-                rendered = element.render_state(state, drawing=drawing)
+            rendered = element.render_state(state, drawing, t=t)
             if rendered is None or len(drawing.other_defs) != num_defs:
                 self._drawn.pop(element, None)
                 return rendered
@@ -88,7 +81,7 @@ class RenderSession:
             self._settled[element] = _Settled(state, rendered, element._local_time(t))
         return rendered
 
-    def _settled_at(self, element: RenderableElement, t: float) -> _Settled | None:
+    def _settled_at(self, element: BaseVElement, t: float) -> _Settled | None:
         """How the element has settled, if it has by `t`.
 
         That holds from the time it was found out to the end of the timeline;
@@ -100,7 +93,7 @@ class RenderSession:
         return settled if settled.since <= element._local_time(t) <= 1.0 else None
 
     def _drawn_in(
-        self, element: RenderableElement, state: State
+        self, element: BaseVElement, state: State
     ) -> dw.DrawingElement | None:
         """The element as last drawn, if that was in the same state."""
         drawn = self._drawn.get(element)

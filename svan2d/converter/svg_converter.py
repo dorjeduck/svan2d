@@ -9,8 +9,8 @@ from typing import TYPE_CHECKING
 from svan2d.core.logger import get_logger
 
 if TYPE_CHECKING:
+    from svan2d.vscene.base_vscene import BaseVScene
     from svan2d.vscene.render_session import RenderSession
-    from svan2d.vscene.vscene import VScene
 
 logger = get_logger()
 
@@ -27,7 +27,7 @@ class SVGConverter(ABC):
 
     def convert(
         self,
-        scene: VScene,
+        scene: BaseVScene,
         output_file: str,
         frame_time: float | None = 0.0,
         formats: list[str] | None = None,
@@ -108,7 +108,7 @@ class SVGConverter(ABC):
 
     def _convert(
         self,
-        scene: VScene,
+        scene: BaseVScene,
         output: dict,
         frame_time: float | None = 0.0,
         formats: list | None = None,
@@ -236,7 +236,7 @@ class SVGConverter(ABC):
     @abstractmethod
     def _convert_to_png(
         self,
-        scene: VScene,
+        scene: BaseVScene,
         output_file: str,
         frame_time: float | None = 0.0,
         width_px: int | None = None,
@@ -247,7 +247,7 @@ class SVGConverter(ABC):
     @abstractmethod
     def _convert_to_pdf(
         self,
-        scene: VScene,
+        scene: BaseVScene,
         output_file: str,
         frame_time: float | None = 0.0,
         inch_width: int | None = None,
@@ -258,7 +258,7 @@ class SVGConverter(ABC):
     @abstractmethod
     def _convert_to_webp(
         self,
-        scene: VScene,
+        scene: BaseVScene,
         output_file: str,
         frame_time: float | None = 0.0,
         width_px: int | None = None,
@@ -269,7 +269,7 @@ class SVGConverter(ABC):
 
     def _convert_to_jpg(
         self,
-        scene: VScene,
+        scene: BaseVScene,
         output_file: str,
         frame_time: float | None = 0.0,
         width_px: int | None = None,
@@ -370,7 +370,7 @@ class SVGConverter(ABC):
 
     def _get_write_scaled_svg_content(
         self,
-        scene: VScene,
+        scene: BaseVScene,
         frame_time: float,
         width: int,
         height: int,

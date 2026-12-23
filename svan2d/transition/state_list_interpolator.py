@@ -208,16 +208,8 @@ class StateListInterpolator:
     def _fade_state(self, state: State, opacity_factor: float) -> State:
         """Scale opacity of a state by a factor (0.0-1.0)
 
-        Used for fade in/out. Shape stays completely fixed,
-        only opacity-related attributes change.
+        Used for fade in/out. Only `opacity` changes: it covers fill and
+        stroke, so scaling theirs as well would fade them twice.
         """
         assert state.opacity is not None
-        updates = {"opacity": state.opacity * opacity_factor}
-
-        if hasattr(state, "fill_opacity") and getattr(state, "fill_opacity") is not None:
-            updates["fill_opacity"] = getattr(state, "fill_opacity") * opacity_factor
-
-        if hasattr(state, "stroke_opacity") and getattr(state, "stroke_opacity") is not None:
-            updates["stroke_opacity"] = getattr(state, "stroke_opacity") * opacity_factor
-
-        return replace(state, **updates)
+        return replace(state, opacity=state.opacity * opacity_factor)

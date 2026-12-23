@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING
 
+from svan2d.core.point2d import Point2D
 from svan2d.primitive import State, VertexState
 from svan2d.velement.attribute_timeline import AttributeTimelineResolver
 from svan2d.velement.vertex_alignment import VertexAligner
 
 if TYPE_CHECKING:
-    from svan2d.core.point2d import Point2D, Points2D
+    from svan2d.core.point2d import Points2D
     from svan2d.transition.easing_resolver import EasingResolver
     from svan2d.transition.interpolation_engine import InterpolationEngine
     from svan2d.velement.keystate import KeyState, KeyStates
@@ -38,7 +39,6 @@ class StateInterpolator:
         easing_resolver: "EasingResolver",
         interpolation_engine: "InterpolationEngine",
         vertex_aligner: VertexAligner | None = None,
-        get_vertex_buffer: Callable[[int, int], tuple["Points2D", list["Points2D"]]] | None = None,
     ) -> None:
         """Initialize the state interpolator.
 
@@ -47,15 +47,13 @@ class StateInterpolator:
             attribute_timelines: Parsed per-field timelines (output of parse_attribute_keystates)
             easing_resolver: Easing resolver for field easing
             interpolation_engine: Interpolation engine for state interpolation
-            vertex_aligner: Optional vertex aligner for shape morphing (VElement only)
-            get_vertex_buffer: Optional vertex buffer getter for optimized interpolation
+            vertex_aligner: Optional vertex aligner for shape morphing
         """
         self.keystates = keystates
         self.attribute_timelines = attribute_timelines
         self.easing_resolver = easing_resolver
         self.interpolation_engine = interpolation_engine
         self.vertex_aligner = vertex_aligner
-        self._get_vertex_buffer = get_vertex_buffer
 
         # Create timeline resolver
         self.timeline_resolver = AttributeTimelineResolver(
@@ -69,6 +67,11 @@ class StateInterpolator:
         # Aligned states per morph segment (segments whose rotation changes are
         # aligned for every frame instead)
         self._aligned_segments: dict[int, tuple[State, State]] = {}
+
+        # Reusable vertex buffers, by vertex and hole count
+        self._vertex_buffers: dict[
+            tuple[int, int], tuple["Points2D", list["Points2D"]]
+        ] = {}
 
         # Per-segment "endpoints are equal" flag. When True, interpolation is a
         # no-op and we can return the endpoint state directly (after field
@@ -139,6 +142,21 @@ class StateInterpolator:
         if i not in self._aligned_segments:
             self._aligned_segments[i] = self.vertex_aligner.align(state1, state2, config)
         return self._aligned_segments[i]
+
+    def _get_vertex_buffer(
+        self, num_verts: int, num_vertex_loops: int
+    ) -> tuple["Points2D", list["Points2D"]]:
+        """Get or create reusable vertex buffer, keyed by (vertex_count, hole_count) to avoid per-frame allocation."""
+        key = (num_verts, num_vertex_loops)
+        if key not in self._vertex_buffers:
+            outer_buffer = [Point2D(0.0, 0.0) for _ in range(num_verts)]
+            hole_buffers = [
+                [Point2D(0.0, 0.0) for _ in range(num_verts)]
+                for _ in range(num_vertex_loops)
+            ]
+            self._vertex_buffers[key] = (outer_buffer, hole_buffers)
+
+        return self._vertex_buffers[key]
 
     def _attribute_timelines_settled_at(self, t: float) -> bool:
         """True iff no attribute timeline produces a value change after time t.
@@ -305,11 +323,7 @@ class StateInterpolator:
 
                 # Get vertex buffer for optimized interpolation (if available)
                 vertex_buffer = None
-                if (
-                    isinstance(state1, VertexState)
-                    and isinstance(state2, VertexState)
-                    and self._get_vertex_buffer is not None
-                ):
+                if isinstance(state1, VertexState) and isinstance(state2, VertexState):
                     num_verts = (
                         len(state1._aligned_contours.outer.vertices)
                         if state1._aligned_contours

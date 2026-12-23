@@ -44,7 +44,7 @@ class TestChangedFieldsCache:
 
         elem.get_frame(0.5)
 
-        cache = elem._interpolator._changed_fields_cache
+        cache = elem._timeline.interpolator._changed_fields_cache
         assert 0 in cache
         changed_names, field_values = cache[0]
         assert "pos" in changed_names
@@ -58,10 +58,10 @@ class TestChangedFieldsCache:
         elem = VElement().keystate(s1, at=0.0).keystate(s2, at=1.0)
 
         elem.get_frame(0.3)
-        cache_after_first = elem._interpolator._changed_fields_cache[0]
+        cache_after_first = elem._timeline.interpolator._changed_fields_cache[0]
 
         elem.get_frame(0.7)
-        cache_after_second = elem._interpolator._changed_fields_cache[0]
+        cache_after_second = elem._timeline.interpolator._changed_fields_cache[0]
 
         assert cache_after_first is cache_after_second
 
@@ -80,7 +80,7 @@ class TestChangedFieldsCache:
         elem.get_frame(0.25)  # segment 0
         elem.get_frame(0.75)  # segment 1
 
-        cache = elem._interpolator._changed_fields_cache
+        cache = elem._timeline.interpolator._changed_fields_cache
         assert 0 in cache and 1 in cache
 
         # Segment 0: only pos changes
@@ -726,8 +726,7 @@ class TestAlignedContoursPropagation:
 
         elem = VElement().keystate(star, at=0.0).keystate(circle, at=1.0)
 
-        elem._ensure_built()
-        state = elem._interpolator.get_state_at_time(0.5)
+        state = elem._timeline.interpolator.get_state_at_time(0.5)
         assert state is not None
         assert state._aligned_contours is not None
 
@@ -738,8 +737,7 @@ class TestAlignedContoursPropagation:
 
         elem = VElement().keystate(c1, at=0.0).keystate(c2, at=1.0)
 
-        elem._ensure_built()
-        state = elem._interpolator.get_state_at_time(0.5)
+        state = elem._timeline.interpolator.get_state_at_time(0.5)
         assert state is not None
         assert state._aligned_contours is None
 
@@ -768,9 +766,8 @@ class TestBuilderMergeBugFix:
             .keystate(s2, at=1.0)
         )
 
-        elem._ensure_built()
         # After merge, the keystate's transition should still have the flag
-        tc = elem._keystates_list[0].transition_config
+        tc = elem._timeline.keystates[0].transition_config
         assert tc is not None
         assert tc.exact_rotation is True
         # And the actual interpolation should work

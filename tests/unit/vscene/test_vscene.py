@@ -6,6 +6,8 @@ import pytest
 
 from svan2d.core.color import Color
 from svan2d.core.point2d import Point2D
+from svan2d.primitive.state.circle import CircleState
+from svan2d.velement import BaseVElement, VElement
 from svan2d.vscene import VScene
 from svan2d.vscene.camera_state import CameraState
 
@@ -232,6 +234,13 @@ class TestVSceneTimelineEasing:
         element.get_frame.assert_called()
 
 
+def _reasons_against_skia(scene):
+    pytest.importorskip("skia")
+    from svan2d.skia.support import check_scene
+
+    return check_scene(scene)
+
+
 @pytest.mark.unit
 class TestVSceneAnimationTimeRange:
     """Tests for animation time range calculation."""
@@ -243,18 +252,34 @@ class TestVSceneAnimationTimeRange:
         assert max_t == 1.0
 
     def test_scene_with_keystates_time_range(self):
-        scene = VScene()
-        element = MagicMock()
-        keystate1 = MagicMock()
-        keystate1.time = 0.2
-        keystate2 = MagicMock()
-        keystate2.time = 0.8
-        element._keystates_list = [keystate1, keystate2]
-        scene = scene.add_element(element)
+        element = (
+            VElement().keystate(CircleState(), at=0.2).keystate(CircleState(), at=0.8)
+        )
+        scene = VScene().add_element(element)
 
         min_t, max_t = scene.get_animation_time_range()
         assert min_t == 0.2
         assert max_t == 0.8
+
+    def test_an_element_without_keystates_is_left_out(self):
+        class Still(BaseVElement):
+            """An element of one's own, with no more than the base class asks for."""
+
+            def render(self):
+                return None
+
+            def render_at_frame_time(self, t, drawing=None):
+                return None
+
+            def is_animatable(self):
+                return False
+
+            def get_frame(self, t):
+                return CircleState()
+
+        scene = VScene().add_element(Still())
+        assert scene.get_animation_time_range() == (0.0, 1.0)
+        assert _reasons_against_skia(scene) == []
 
 
 @pytest.mark.unit

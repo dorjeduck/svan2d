@@ -17,6 +17,7 @@ from svan2d.primitive.registry import get_skia_renderer_class_for_state
 from svan2d.skia.clipping import clip_states_of, mask_states_of
 from svan2d.skia.filters import supports_filter
 from svan2d.skia.gradients import supports_gradient
+from svan2d.velement.builder import KeystateBuilder
 
 if TYPE_CHECKING:
     from svan2d.primitive.state.base import State
@@ -158,13 +159,13 @@ def _check_clips_and_masks(clips, masks, add) -> None:
 
 def _element_states(element):
     """Yield the declared states of a VElement (frame-independent where possible)."""
-    if hasattr(element, "_ensure_built"):
-        element._ensure_built()
-    keystates = getattr(element, "_keystates_list", None)
+    keystates = (
+        element._timeline.keystates if isinstance(element, KeystateBuilder) else ()
+    )
     if keystates:
         for ks in keystates:
             yield ks.state
-            if getattr(ks, "outgoing_state", None) is not None:
+            if ks.outgoing_state is not None:
                 yield ks.outgoing_state
         return
     # frame_fn elements have no static keystates — sample across the timeline.

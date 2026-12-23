@@ -23,6 +23,7 @@ from svan2d.transition.pause import (
     pause_opacity,
 )
 from svan2d.velement.base_velement import _UNSET, _Unset
+from svan2d.velement.builder import KeystateBuilder
 from svan2d.vscene import camera as camera_mod, rendering as rendering_mod
 
 # Type alias for easing function
@@ -898,10 +899,13 @@ class VScene:
 
         times: list[float] = []
         for element in self.elements:
-            keystates = getattr(element, "_keystates_list", None)
-            if keystates and isinstance(keystates, list) and len(keystates) > 0:
-                times.append(keystates[0].time)  # First keystate time
-                times.append(keystates[-1].time)  # Last keystate time
+            if not isinstance(element, KeystateBuilder):
+                continue
+            keystates = element._timeline.keystates
+            if keystates:
+                first, last = keystates[0].time, keystates[-1].time
+                assert first is not None and last is not None
+                times += [first, last]
 
         if not times:
             return (0.0, 1.0)

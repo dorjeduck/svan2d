@@ -8,7 +8,7 @@ class TestFrameFn:
 
     def test_frame_fn_group_is_animatable(self):
         """A VElementGroup constructed via frame_fn should report is_animatable() as True
-        without raising AttributeError on _keystates_list."""
+        although it has no keystates."""
         group = VElementGroup().frame_fn(lambda base, t: VElementGroupState())
         assert group.is_animatable() is True
 

@@ -20,6 +20,7 @@ from svan2d.velement.keystate_parser import (
     parse_attribute_keystates,
     parse_element_keystates,
 )
+from svan2d.velement.timeline import FrameFnTimeline, KeystateTimeline, Timeline
 from svan2d.velement.transition import (
     CurveFunction,
     EasingFunction,
@@ -42,12 +43,14 @@ class KeystateTuple(NamedTuple):
 
 @dataclass(frozen=True)
 class BuilderState:
-    """Internal state for chainable builder methods (immutable)."""
+    """All that the chainable builder methods have said about an element (immutable)."""
 
     keystates: tuple[KeystateTuple, ...] = field(default_factory=tuple)
     pending_transition: TransitionConfig | None = None
     default_transition: TransitionConfig | None = None
     interpolation_dict: dict[str, Any] | None = None
+    attribute_easing: dict[str, EasingFunction] | None = None
+    attribute_keystates: AttributeKeyStatesDict | None = None
     frame_fn: Callable | None = None
     frame_base_state: Any = None
 
@@ -73,40 +76,121 @@ class BuilderState:
             pending_transition=None,
         )
 
+    def compile(self) -> Timeline:
+        """The timeline this describes. The description itself stays as it is.
+
+        Raises:
+            ValueError: If there are no keystates, or if they don't fit together
+        """
+        # frame_fn bypasses the keystate/interpolation system entirely
+        if self.frame_fn is not None:
+            return FrameFnTimeline(self.frame_fn, self.frame_base_state)
+
+        self._validate()
+
+        # Auto-expand: single keystate with implicit time → duplicate to span [0, 1].
+        # VElement(state=s) should persist across entire timeline, not just t=0.
+        # Explicit at= is preserved (user intentionally pinned to one time point).
+        keystates = self.keystates
+        if len(keystates) == 1 and keystates[0].time is None:
+            keystates = keystates * 2
+
+        # Parse attribute keystates into per-field timelines
+        attribute_timelines = {}
+        for field_name, timeline in (self.attribute_keystates or {}).items():
+            if not timeline:
+                raise ValueError(f"Empty timeline for field '{field_name}'")
+            attribute_timelines[field_name] = parse_attribute_keystates(timeline)
+
+        return KeystateTimeline(
+            parse_element_keystates([self._to_keystate(ks) for ks in keystates]),
+            attribute_timelines,
+            self.attribute_easing,
+        )
+
+    def _validate(self) -> None:
+        """Raise ValueError if the keystates can't make a timeline."""
+        if len(self.keystates) < 1:
+            raise ValueError(
+                "Element requires at least 1 keystate. Use .keystate() to add states."
+            )
+
+        # Validate compatible state types (ShapeCollectionState cannot mix with others)
+        from svan2d.primitive.state.state_collection import StateCollectionState
+
+        for ks1, ks2 in zip(self.keystates, self.keystates[1:]):
+            is_collection1 = isinstance(ks1.state, StateCollectionState)
+            is_collection2 = isinstance(ks2.state, StateCollectionState)
+
+            if is_collection1 != is_collection2:
+                type1 = type(ks1.state).__name__
+                type2 = type(ks2.state).__name__
+                raise ValueError(
+                    f"Cannot chain {type1} with {type2}. "
+                    f"ShapeCollectionState must be in a separate VElement. "
+                    f"Use adjacent time ranges (e.g., individual shapes at=0.0-0.4, "
+                    f"collection at=0.4-0.7) in separate VElements."
+                )
+
+        # Check for orphan transition after last keystate
+        if self.pending_transition is not None:
+            raise ValueError(
+                "transition() after the last keystate has no effect. "
+                "Remove the trailing transition() call."
+            )
+
+    def _to_keystate(self, keystate: KeystateTuple) -> KeyState:
+        """The keystate with the element-level interpolation in its transition."""
+        transition_config = keystate.transition_config
+        if self.interpolation_dict is not None:
+            # Segment path takes precedence, element path fills gaps
+            element_config = TransitionConfig(
+                interpolation_dict=self.interpolation_dict
+            )
+            transition_config = (
+                merge_transitions(element_config, transition_config)
+                if transition_config is not None
+                else element_config
+            )
+        return KeyState(
+            state=keystate.state,
+            time=keystate.time,
+            transition_config=transition_config,
+            outgoing_state=keystate.outgoing_state,
+            render_index=keystate.render_index,
+        )
+
 
 class KeystateBuilder:
     """Mixin providing chainable builder methods for animation construction.
 
+    The builder state is the element's description, and rendering never changes
+    it. What the element shows at each time is the timeline compiled from it.
+
     Subclasses must:
     - Initialize self._builder = BuilderState() in __init__
-    - Initialize self._attribute_easing = None in __init__
-    - Initialize self._attribute_keystates = None in __init__
+    - Initialize self._compiled = None in __init__
     - Implement _replace_builder() to return new instance with updated builder
-    - Call _finalize_build() to convert builder state to final keystates
     """
 
-    _builder: BuilderState | None
-    _attribute_easing: dict[str, EasingFunction] | None
-    _attribute_keystates: AttributeKeyStatesDict | None
+    _builder: BuilderState
+    _compiled: Timeline | None
+
+    @property
+    def _timeline(self) -> Timeline:
+        """The element's timeline, compiled when it is first needed."""
+        if self._compiled is None:
+            self._compiled = self._compile()
+        return self._compiled
+
+    def _compile(self) -> Timeline:
+        return self._builder.compile()
 
     @abstractmethod
     def _replace_builder(self: T, new_builder: BuilderState) -> T:
         """Return a new instance with the updated builder state.
 
         Subclasses must implement this to create a copy with the new builder.
-        """
-        ...
-
-    @abstractmethod
-    def _replace_attributes(
-        self: T,
-        new_builder: BuilderState,
-        new_easing: dict[str, EasingFunction] | None,
-        new_keystates: AttributeKeyStatesDict | None,
-    ) -> T:
-        """Return a new instance with updated builder and attribute settings.
-
-        Subclasses must implement this to create a copy with the new settings.
         """
         ...
 
@@ -130,9 +214,6 @@ class KeystateBuilder:
         Returns:
             New instance with keystate added
         """
-        if self._builder is None:
-            raise RuntimeError("Cannot modify element after rendering has begun.")
-
         # Parse dual-state format
         incoming_state: State
         outgoing_state: State | None = None
@@ -268,9 +349,6 @@ class KeystateBuilder:
         Returns:
             New instance with transition configured
         """
-        if self._builder is None:
-            raise RuntimeError("Cannot modify element after rendering has begun.")
-
         if len(self._builder.keystates) == 0:
             raise ValueError("transition() cannot be called before the first keystate")
 
@@ -308,13 +386,6 @@ class KeystateBuilder:
         Returns:
             New instance with frame_fn set.
         """
-        if self._builder is None:
-            raise RuntimeError(
-                "Cannot modify element after the element has been built. "
-                "Any call to render(), render_at_frame_time(), get_frame(), or "
-                "is_animatable() triggers the build. Call frame_fn() before any of these."
-            )
-
         return self._replace_builder(
             replace(self._builder, frame_fn=fn, frame_base_state=base_state)
         )
@@ -346,9 +417,6 @@ class KeystateBuilder:
         Returns:
             New instance with default transition set
         """
-        if self._builder is None:
-            raise RuntimeError("Cannot modify element after rendering has begun.")
-
         new_default = merge_transitions(
             self._builder.default_transition,
             TransitionConfig(
@@ -381,124 +449,15 @@ class KeystateBuilder:
         Returns:
             New instance with attributes set
         """
-        if self._builder is None:
-            raise RuntimeError("Cannot modify element after rendering has begun.")
-
         new_builder = self._builder
-        new_easing = self._attribute_easing
-        new_keystates = self._attribute_keystates
 
         if easing_dict is not None:
-            new_easing = easing_dict
+            new_builder = replace(new_builder, attribute_easing=easing_dict)
         if interpolation_dict is not None:
             new_builder = replace(
                 new_builder, interpolation_dict=interpolation_dict
             )
         if keystates_dict is not None:
-            new_keystates = keystates_dict
+            new_builder = replace(new_builder, attribute_keystates=keystates_dict)
 
-        return self._replace_attributes(new_builder, new_easing, new_keystates)
-
-    def _merge_element_path_into_transition(
-        self, transition_config: TransitionConfig | None
-    ) -> TransitionConfig | None:
-        """Merge element-level path config into segment transition."""
-        if self._builder is None or self._builder.interpolation_dict is None:
-            return transition_config
-
-        if transition_config is None:
-            return TransitionConfig(interpolation_dict=self._builder.interpolation_dict)
-
-        # Segment path takes precedence, element path fills gaps
-        return merge_transitions(
-            TransitionConfig(interpolation_dict=self._builder.interpolation_dict),
-            transition_config,
-        )
-
-    def _finalize_build(self) -> tuple[list[KeyState], dict]:
-        """Convert builder state to final keystates and attribute timelines.
-
-        Returns:
-            Tuple of (keystates list, attribute_timelines dict)
-
-        Raises:
-            ValueError: If no keystates or orphan transition
-        """
-        if self._builder is None:
-            raise RuntimeError("Builder already finalized.")
-
-        # Validate minimum keystates
-        if len(self._builder.keystates) < 1:
-            raise ValueError(
-                "Element requires at least 1 keystate. Use .keystate() to add states."
-            )
-
-        # Validate compatible state types (ShapeCollectionState cannot mix with others)
-        from svan2d.primitive.state.state_collection import StateCollectionState
-
-        for i in range(len(self._builder.keystates) - 1):
-            state1 = self._builder.keystates[i].state
-            state2 = self._builder.keystates[i + 1].state
-            is_collection1 = isinstance(state1, StateCollectionState)
-            is_collection2 = isinstance(state2, StateCollectionState)
-
-            if is_collection1 != is_collection2:
-                type1 = type(state1).__name__
-                type2 = type(state2).__name__
-                raise ValueError(
-                    f"Cannot chain {type1} with {type2}. "
-                    f"ShapeCollectionState must be in a separate VElement. "
-                    f"Use adjacent time ranges (e.g., individual shapes at=0.0-0.4, "
-                    f"collection at=0.4-0.7) in separate VElements."
-                )
-
-        # Check for orphan transition after last keystate
-        if self._builder.pending_transition is not None:
-            raise ValueError(
-                "transition() after the last keystate has no effect. "
-                "Remove the trailing transition() call."
-            )
-
-        # Auto-expand: single keystate with implicit time → duplicate to span [0, 1].
-        # VElement(state=s) should persist across entire timeline, not just t=0.
-        # Explicit at= is preserved (user intentionally pinned to one time point).
-        if len(self._builder.keystates) == 1 and self._builder.keystates[0].time is None:
-            ks = self._builder.keystates[0]
-            self._builder = replace(self._builder, keystates=(ks, ks))
-
-        # Convert internal keystates to KeyState objects
-        keystates: list[KeyState] = []
-        for (
-            state,
-            outgoing_state,
-            time,
-            transition_config,
-            render_index,
-        ) in self._builder.keystates:
-            effective_transition = self._merge_element_path_into_transition(
-                transition_config
-            )
-            keystates.append(
-                KeyState(
-                    state=state,
-                    time=time,
-                    transition_config=effective_transition,
-                    outgoing_state=outgoing_state,
-                    render_index=render_index,
-                )
-            )
-
-        # Parse attribute keystates into per-field timelines
-        attribute_timelines = {}
-        if self._attribute_keystates:
-            for field_name, timeline in self._attribute_keystates.items():
-                if not timeline:
-                    raise ValueError(f"Empty timeline for field '{field_name}'")
-                attribute_timelines[field_name] = parse_attribute_keystates(timeline)
-
-        parsed_keystates = parse_element_keystates(keystates)  # type: ignore[arg-type]
-
-        # Clear builder state, once nothing can fail anymore
-        self._builder = None
-
-        return parsed_keystates, attribute_timelines
+        return self._replace_builder(new_builder)

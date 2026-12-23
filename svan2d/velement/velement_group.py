@@ -10,9 +10,7 @@ import drawsvg as dw
 from svan2d.primitive.state.base import State
 from svan2d.velement.base_velement import _UNSET, BaseVElement, _Unset
 from svan2d.velement.builder import BuilderState, KeystateBuilder, KeystateTuple
-from svan2d.velement.keystate_parser import AttributeKeyStatesDict
-from svan2d.velement.state_interpolator import StateInterpolator
-from svan2d.velement.transition import EasingFunction
+from svan2d.velement.timeline import Timeline
 
 if TYPE_CHECKING:
     from .velement import VElement
@@ -68,8 +66,6 @@ class VElementGroup(BaseVElement, KeystateBuilder):
         _builder: BuilderState | None = None,
         _clip_elements: list[VElement] | None = None,
         _mask_element: VElement | None = None,
-        _attribute_easing: dict[str, EasingFunction] | None = None,
-        _attribute_keystates: AttributeKeyStatesDict | None = None,
     ) -> None:
         """Initialize an element group with builder pattern.
 
@@ -86,19 +82,11 @@ class VElementGroup(BaseVElement, KeystateBuilder):
         )
         self.mask_element: VElement | None = _mask_element
 
-        # Builder state (from KeystateBuilder mixin)
-        self._builder: BuilderState | None = (
+        # Builder state and the timeline compiled from it (see KeystateBuilder)
+        self._builder: BuilderState = (
             _builder if _builder is not None else BuilderState()
         )
-        self._attribute_easing: dict[str, EasingFunction] | None = _attribute_easing
-        self._attribute_keystates: AttributeKeyStatesDict | None = _attribute_keystates
-
-        # Interpolator (created on first render)
-        self._interpolator: StateInterpolator | None = None
-
-        # frame_fn bypass slots (populated in _ensure_built)
-        self._frame_fn: Callable | None = None
-        self._frame_base_state: VElementGroupState | None = None
+        self._compiled: Timeline | None = None
 
         # Cache last frame time for render_state (set by get_frame)
         self._last_frame_time: float = 0.0
@@ -111,14 +99,7 @@ class VElementGroup(BaseVElement, KeystateBuilder):
 
         # Handle static state convenience parameter
         if state is not None:
-            # Chain immutably - replace self with new instance
-            new_self = self.keystate(state)
-            # Copy all attributes from new_self to self
-            self._builder = new_self._builder
-            self._attribute_easing = new_self._attribute_easing
-            self._attribute_keystates = new_self._attribute_keystates
-            self.clip_elements = new_self.clip_elements
-            self.mask_element = new_self.mask_element
+            self._builder = self.keystate(state)._builder
 
     def _replace(
         self,
@@ -128,8 +109,6 @@ class VElementGroup(BaseVElement, KeystateBuilder):
         clip_elements: list[VElement] | None = None,
         mask_element: VElement | None | _Unset = _UNSET,
         builder: BuilderState | None = None,
-        attribute_easing: dict[str, EasingFunction] | None = None,
-        attribute_keystates: AttributeKeyStatesDict | None = None,
     ) -> "VElementGroup":
         """Return a new VElementGroup with specified attributes replaced."""
         new = VElementGroup.__new__(VElementGroup)
@@ -140,17 +119,7 @@ class VElementGroup(BaseVElement, KeystateBuilder):
         )
         new.mask_element = self.mask_element if mask_element is _UNSET else mask_element
         new._builder = builder if builder is not None else self._builder
-        new._attribute_easing = (
-            attribute_easing if attribute_easing is not None else self._attribute_easing
-        )
-        new._attribute_keystates = (
-            attribute_keystates
-            if attribute_keystates is not None
-            else self._attribute_keystates
-        )
-        new._interpolator = None
-        new._frame_fn = None
-        new._frame_base_state = None
+        new._compiled = None
         new._last_frame_time = 0.0
         new._frozen_render = None
         new._frozen_state = None
@@ -161,59 +130,15 @@ class VElementGroup(BaseVElement, KeystateBuilder):
         """Return a new VElementGroup with the updated builder state."""
         return self._replace(builder=new_builder)
 
-    def _replace_attributes(
-        self,
-        new_builder: BuilderState,
-        new_easing: dict[str, EasingFunction] | None,
-        new_keystates: AttributeKeyStatesDict | None,
-    ) -> "VElementGroup":
-        """Return a new VElementGroup with updated builder and attribute settings."""
-        return self._replace(
-            builder=new_builder,
-            attribute_easing=new_easing,
-            attribute_keystates=new_keystates,
-        )
-
-    def _ensure_built(self) -> None:
-        """Convert builder state to final keystates if not already done."""
-        if self._builder is None:
-            return
-
-        # frame_fn bypasses the keystate/interpolation system entirely
-        if self._builder.frame_fn is not None:
-            self._frame_fn = self._builder.frame_fn
-            self._frame_base_state = self._builder.frame_base_state
-            self._builder = None
-            return
-
-        # Auto-create identity keystates if group_easing is set but no keystates defined
-        if self.group_easing is not None and len(self._builder.keystates) == 0:
+    def _compile(self) -> Timeline:
+        """A group with only an easing stands still for its children to run on it."""
+        builder = self._builder
+        if self.group_easing is not None and not builder.keystates:
             identity = VElementGroupState()
-            self._builder = self._builder.with_keystate(
+            builder = builder.with_keystate(
                 KeystateTuple(identity, None, 0.0, None, 0)
             ).with_keystate(KeystateTuple(identity, None, 1.0, None, 0))
-
-        # Use builder mixin to finalize
-        keystates, attribute_timelines = self._finalize_build()
-
-        # Initialize interpolation systems
-        from svan2d.transition.easing_resolver import EasingResolver
-        from svan2d.transition.interpolation_engine import InterpolationEngine
-
-        easing_resolver = EasingResolver(self._attribute_easing)
-        interpolation_engine = InterpolationEngine(easing_resolver)
-
-        # Store keystates and create interpolator (no vertex aligner for groups)
-        self._keystates_list = keystates
-
-        self._interpolator = StateInterpolator(
-            keystates=keystates,
-            attribute_timelines=attribute_timelines,
-            easing_resolver=easing_resolver,
-            interpolation_engine=interpolation_engine,
-            # No vertex_aligner - groups don't morph shapes
-            # No get_vertex_buffer - groups don't have vertices
-        )
+        return builder.compile()
 
     # =========================================================================
     # VElementGroup-specific builder methods
@@ -273,14 +198,7 @@ class VElementGroup(BaseVElement, KeystateBuilder):
         if self._is_frozen_at(t):
             return cast(dw.Group, self._frozen_render)
 
-        self._ensure_built()
-
-        if self._frame_fn is not None:
-            group_state = self._frame_fn(self._frame_base_state, t)
-        else:
-            assert self._interpolator is not None
-            group_state = self._interpolator.get_state_at_time(t)
-
+        group_state = self._timeline.state_at(t)
         if group_state is None:
             return None
 
@@ -302,14 +220,7 @@ class VElementGroup(BaseVElement, KeystateBuilder):
         if self._is_frozen_at(t):
             return cast(VElementGroupState, self._frozen_state)
 
-        self._ensure_built()
-
-        if self._frame_fn is not None:
-            state = self._frame_fn(self._frame_base_state, t)
-        else:
-            assert self._interpolator is not None
-            state = self._interpolator.get_state_at_time(t)
-
+        state = self._timeline.state_at(t)
         if state is None:
             return None
 
@@ -340,10 +251,7 @@ class VElementGroup(BaseVElement, KeystateBuilder):
 
     def is_animatable(self) -> bool:
         """Check if this group can be animated."""
-        self._ensure_built()
-        if self._frame_fn is not None:
-            return True
-        return len(self._keystates_list) > 1 or bool(self._attribute_keystates)
+        return self._timeline.is_animatable
 
     def _render_group_state(
         self, state: VElementGroupState, t: float, drawing: dw.Drawing | None = None

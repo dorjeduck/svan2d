@@ -25,7 +25,7 @@ class TestVElementBuilderBasic:
         assert isinstance(element, VElement)
         # Trigger build via get_frame
         element.get_frame(0.0)
-        assert len(element._keystates_list) == 2
+        assert len(element._timeline.keystates) == 2
 
     def test_builder_renderer(self):
         """Builder should accept a renderer"""
@@ -79,8 +79,8 @@ class TestVElementBuilderTransition:
         element.get_frame(0.0)
 
         # Transition should be attached to first keystate
-        assert element._keystates_list[0].transition_config is not None
-        assert "radius" in element._keystates_list[0].transition_config.easing_dict
+        assert element._timeline.keystates[0].transition_config is not None
+        assert "radius" in element._timeline.keystates[0].transition_config.easing_dict
 
     def test_transition_before_first_keystate_error(self):
         """Transition before first keystate should error"""
@@ -118,7 +118,7 @@ class TestVElementBuilderTransition:
         # Trigger build
         element.get_frame(0.0)
 
-        transition = element._keystates_list[0].transition_config
+        transition = element._timeline.keystates[0].transition_config
         assert transition is not None
         assert "radius" in transition.easing_dict
         assert "opacity" in transition.easing_dict
@@ -142,7 +142,7 @@ class TestVElementBuilderPath:
         # Trigger build
         element.get_frame(0.0)
 
-        transition = element._keystates_list[0].transition_config
+        transition = element._timeline.keystates[0].transition_config
         assert transition is not None
         assert "pos" in transition.interpolation_dict
 
@@ -164,7 +164,7 @@ class TestVElementBuilderPath:
         # Trigger build
         element.get_frame(0.0)
 
-        transition = element._keystates_list[0].transition_config
+        transition = element._timeline.keystates[0].transition_config
         assert transition is not None
         assert "pos" in transition.easing_dict
         assert "pos" in transition.interpolation_dict
@@ -191,7 +191,7 @@ class TestVElementBuilderMorphing:
         # Trigger build
         element.get_frame(0.0)
 
-        transition = element._keystates_list[0].transition_config
+        transition = element._timeline.keystates[0].transition_config
         assert transition is not None
         assert transition.morphing_config is not None
         assert isinstance(transition.morphing_config, MorphingConfig)
@@ -218,7 +218,7 @@ class TestVElementBuilderMorphing:
         # Trigger build
         element.get_frame(0.0)
 
-        transition = element._keystates_list[0].transition_config
+        transition = element._timeline.keystates[0].transition_config
         assert transition is not None
         assert isinstance(transition.morphing_config.mapper, GreedyMapper)
 
@@ -242,9 +242,9 @@ class TestVElementBuilderAttributes:
         element.get_frame(0.0)
 
         # Check that attribute_easing was passed through to the interpolator
-        assert element._interpolator is not None
-        assert element._interpolator.easing_resolver.attribute_easing is not None
-        assert "pos" in element._interpolator.easing_resolver.attribute_easing
+        assert element._timeline.interpolator is not None
+        assert element._timeline.interpolator.easing_resolver.attribute_easing is not None
+        assert "pos" in element._timeline.interpolator.easing_resolver.attribute_easing
 
     def test_attributes_path(self):
         """Attributes should set element-level path"""
@@ -262,8 +262,8 @@ class TestVElementBuilderAttributes:
         element.get_frame(0.0)
 
         # Element-level path should be merged into each keystate's transition
-        assert element._keystates_list[0].transition_config is not None
-        assert "pos" in element._keystates_list[0].transition_config.interpolation_dict
+        assert element._timeline.keystates[0].transition_config is not None
+        assert "pos" in element._timeline.keystates[0].transition_config.interpolation_dict
 
     def test_attributes_keystates(self):
         """Attributes should set attribute keystates"""
@@ -282,7 +282,7 @@ class TestVElementBuilderAttributes:
         # Trigger build
         element.get_frame(0.0)
 
-        assert element._attribute_keystates is not None and "fill_color" in element._attribute_keystates
+        assert element._builder.attribute_keystates is not None and "fill_color" in element._builder.attribute_keystates
 
 
 class TestVElementBuilderClipMask:
@@ -371,8 +371,8 @@ class TestVElementBuilderAutoTiming:
         # Trigger build
         element.get_frame(0.0)
 
-        assert element._keystates_list[0].time == 0.0
-        assert element._keystates_list[1].time == 1.0
+        assert element._timeline.keystates[0].time == 0.0
+        assert element._timeline.keystates[1].time == 1.0
 
     def test_auto_timing_three_keystates(self):
         """Auto-timing should distribute 3 keystates evenly"""
@@ -385,9 +385,9 @@ class TestVElementBuilderAutoTiming:
         # Trigger build
         element.get_frame(0.0)
 
-        assert element._keystates_list[0].time == 0.0
-        assert element._keystates_list[1].time == 0.5
-        assert element._keystates_list[2].time == 1.0
+        assert element._timeline.keystates[0].time == 0.0
+        assert element._timeline.keystates[1].time == 0.5
+        assert element._timeline.keystates[2].time == 1.0
 
     def test_mixed_timing(self):
         """Mixed explicit and auto timing should work"""
@@ -405,9 +405,9 @@ class TestVElementBuilderAutoTiming:
         # Trigger build
         element.get_frame(0.0)
 
-        assert element._keystates_list[0].time == 0.0
-        assert element._keystates_list[1].time == 0.5
-        assert element._keystates_list[2].time == 1.0
+        assert element._timeline.keystates[0].time == 0.0
+        assert element._timeline.keystates[1].time == 0.5
+        assert element._timeline.keystates[2].time == 1.0
 
 
 class TestVElementBuilderInterpolation:
@@ -468,10 +468,10 @@ class TestVElementBuilderDefaultTransition:
         element.get_frame(0.0)
 
         # Both segments should have the easing
-        assert element._keystates_list[0].transition_config is not None
-        assert "radius" in element._keystates_list[0].transition_config.easing_dict
-        assert element._keystates_list[1].transition_config is not None
-        assert "radius" in element._keystates_list[1].transition_config.easing_dict
+        assert element._timeline.keystates[0].transition_config is not None
+        assert "radius" in element._timeline.keystates[0].transition_config.easing_dict
+        assert element._timeline.keystates[1].transition_config is not None
+        assert "radius" in element._timeline.keystates[1].transition_config.easing_dict
 
     def test_default_transition_can_be_changed(self):
         """Default transition can be changed mid-chain"""
@@ -495,17 +495,17 @@ class TestVElementBuilderDefaultTransition:
 
         # First segment: in_out
         assert (
-            element._keystates_list[0].transition_config.easing_dict["radius"]
+            element._timeline.keystates[0].transition_config.easing_dict["radius"]
             == easing.in_out
         )
         # Second segment: linear (changed default)
         assert (
-            element._keystates_list[1].transition_config.easing_dict["radius"]
+            element._timeline.keystates[1].transition_config.easing_dict["radius"]
             == easing.linear
         )
         # Third segment: linear (still using changed default)
         assert (
-            element._keystates_list[2].transition_config.easing_dict["radius"]
+            element._timeline.keystates[2].transition_config.easing_dict["radius"]
             == easing.linear
         )
 
@@ -529,12 +529,12 @@ class TestVElementBuilderDefaultTransition:
 
         # First segment: explicit linear
         assert (
-            element._keystates_list[0].transition_config.easing_dict["radius"]
+            element._timeline.keystates[0].transition_config.easing_dict["radius"]
             == easing.linear
         )
         # Second segment: back to default in_out
         assert (
-            element._keystates_list[1].transition_config.easing_dict["radius"]
+            element._timeline.keystates[1].transition_config.easing_dict["radius"]
             == easing.in_out
         )
 
@@ -555,7 +555,7 @@ class TestVElementBuilderDefaultTransition:
         element.get_frame(0.0)
 
         # Both easings should be present
-        transition = element._keystates_list[0].transition_config
+        transition = element._timeline.keystates[0].transition_config
         assert "radius" in transition.easing_dict
         assert "pos" in transition.easing_dict
         assert transition.easing_dict["radius"] == easing.in_out
@@ -579,10 +579,10 @@ class TestVElementBuilderDefaultTransition:
         element.get_frame(0.0)
 
         # Both segments should have the interpolation_dict
-        assert element._keystates_list[0].transition_config is not None
-        assert "pos" in element._keystates_list[0].transition_config.interpolation_dict
-        assert element._keystates_list[1].transition_config is not None
-        assert "pos" in element._keystates_list[1].transition_config.interpolation_dict
+        assert element._timeline.keystates[0].transition_config is not None
+        assert "pos" in element._timeline.keystates[0].transition_config.interpolation_dict
+        assert element._timeline.keystates[1].transition_config is not None
+        assert "pos" in element._timeline.keystates[1].transition_config.interpolation_dict
 
     def test_default_transition_before_first_keystate(self):
         """default_transition can be called before first keystate"""
@@ -600,7 +600,7 @@ class TestVElementBuilderDefaultTransition:
         # Trigger build
         element.get_frame(0.0)
 
-        assert element._keystates_list[0].transition_config is not None
+        assert element._timeline.keystates[0].transition_config is not None
 
     def test_no_default_transition_no_config(self):
         """Without default or explicit transition, no config is attached"""
@@ -613,7 +613,7 @@ class TestVElementBuilderDefaultTransition:
         element.get_frame(0.0)
 
         # No transition config (uses system defaults)
-        assert element._keystates_list[0].transition_config is None
+        assert element._timeline.keystates[0].transition_config is None
 
 
 class TestVElementConvenienceConstructor:
@@ -639,16 +639,17 @@ class TestVElementConvenienceConstructor:
         assert mid is not None
         assert mid.radius == pytest.approx(75, rel=0.01)
 
-    def test_cannot_modify_after_render(self):
-        """Cannot add keystates after rendering"""
+    def test_can_modify_after_render(self):
+        """Rendering changes nothing: keystates can still be added, to a new element"""
         state1 = CircleState(radius=50)
         state2 = CircleState(radius=100)
 
         element = VElement().keystate(state1).keystate(state2)
-        element.render()  # Triggers build
+        element.render()
 
-        with pytest.raises(RuntimeError, match="Cannot modify"):
-            element.keystate(CircleState(radius=150))
+        extended = element.keystate(CircleState(radius=150))
+        assert [ks.state.radius for ks in extended._timeline.keystates] == [50, 100, 150]
+        assert [ks.state.radius for ks in element._timeline.keystates] == [50, 100]
 
 
 class TestFrameFnAnimatable:
@@ -656,6 +657,6 @@ class TestFrameFnAnimatable:
 
     def test_frame_fn_element_is_animatable(self):
         """A VElement constructed via frame_fn should report is_animatable() as True
-        without raising AttributeError on _keystates_list."""
+        although it has no keystates."""
         elem = VElement().frame_fn(lambda base, t: None)
         assert elem.is_animatable() is True

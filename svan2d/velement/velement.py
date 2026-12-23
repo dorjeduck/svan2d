@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Callable
 
 import drawsvg as dw
 
-from svan2d.core.point2d import Point2D, Points2D
+from svan2d.core.point2d import Point2D
 from svan2d.primitive import (
     Renderer,
     State,
@@ -16,10 +16,7 @@ from svan2d.primitive import (
 from svan2d.velement.base_velement import _UNSET, BaseVElement, _Unset
 from svan2d.velement.builder import BuilderState, KeystateBuilder, KeystateTuple
 from svan2d.velement.keystate import KeyState
-from svan2d.velement.keystate_parser import AttributeKeyStatesDict
-from svan2d.velement.state_interpolator import StateInterpolator
-from svan2d.velement.transition import EasingFunction
-from svan2d.velement.vertex_alignment import VertexAligner
+from svan2d.velement.timeline import Timeline
 
 if TYPE_CHECKING:
     from svan2d.velement.morphing import MorphingConfig
@@ -58,15 +55,9 @@ class VElement(BaseVElement, KeystateBuilder):
         "_skia_renderer",
         "mask_element",
         "clip_elements",
-        "_vertex_buffer_cache",
         "_shape_list_cache",
         "_builder",
-        "_attribute_easing",
-        "_attribute_keystates",
-        "_interpolator",
-        "_keystates_list",
-        "_frame_fn",
-        "_frame_base_state",
+        "_compiled",
         "_cache_frame_time",
         "_cache_state",
         "_cache_rendered_state",
@@ -87,8 +78,6 @@ class VElement(BaseVElement, KeystateBuilder):
         _builder: BuilderState | None = None,
         _clip_elements: list["VElement"] | None = None,
         _mask_element: "VElement | None" = None,
-        _attribute_easing: dict[str, EasingFunction] | None = None,
-        _attribute_keystates: AttributeKeyStatesDict | None = None,
     ) -> None:
         self._renderer = renderer
         # Optional element-level Skia renderer (used only by the Skia backend).
@@ -100,27 +89,16 @@ class VElement(BaseVElement, KeystateBuilder):
             _clip_elements if _clip_elements is not None else []
         )
 
-        # Vertex buffer cache for optimized interpolation
-        self._vertex_buffer_cache: dict[
-            tuple[int, int], tuple[Points2D, list[Points2D]]
-        ] = {}
-
         # Shape list matching cache for multi-shape morphing
         self._shape_list_cache: dict[
             tuple[str, int], tuple[list[State], list[State]]
         ] = {}
 
-        # Builder state (from KeystateBuilder mixin)
-        self._builder: BuilderState | None = (
+        # Builder state and the timeline compiled from it (see KeystateBuilder)
+        self._builder: BuilderState = (
             _builder if _builder is not None else BuilderState()
         )
-        self._attribute_easing: dict[str, EasingFunction] | None = _attribute_easing
-        self._attribute_keystates: AttributeKeyStatesDict | None = _attribute_keystates
-
-        # Interpolator (created on first render)
-        self._interpolator: StateInterpolator | None = None
-        self._frame_fn: Callable | None = None
-        self._frame_base_state = None
+        self._compiled: Timeline | None = None
 
         # Per-frame caches. Hit when the same frame_time is requested twice
         # (e.g. get_frame + render_state in the same VScene pass) or when a
@@ -142,14 +120,7 @@ class VElement(BaseVElement, KeystateBuilder):
 
         # Handle static state convenience parameter
         if state is not None:
-            # Chain immutably - replace self with new instance
-            new_self = self.keystate(state)
-            # Copy all attributes from new_self to self
-            self._builder = new_self._builder
-            self._attribute_easing = new_self._attribute_easing
-            self._attribute_keystates = new_self._attribute_keystates
-            self.clip_elements = new_self.clip_elements
-            self.mask_element = new_self.mask_element
+            self._builder = self.keystate(state)._builder
 
     def _replace(
         self,
@@ -158,8 +129,6 @@ class VElement(BaseVElement, KeystateBuilder):
         clip_elements: list["VElement"] | None = None,
         mask_element: VElement | None | _Unset = _UNSET,
         builder: BuilderState | None = None,
-        attribute_easing: dict[str, EasingFunction] | None = None,
-        attribute_keystates: AttributeKeyStatesDict | None = None,
         element_easing: Callable[[float], float] | None | _Unset = _UNSET,
     ) -> "VElement":
         """Return a new VElement with specified attributes replaced.
@@ -174,20 +143,9 @@ class VElement(BaseVElement, KeystateBuilder):
         new.clip_elements = (
             clip_elements if clip_elements is not None else self.clip_elements.copy()
         )
-        new._vertex_buffer_cache = {}
         new._shape_list_cache = {}
         new._builder = builder if builder is not None else self._builder
-        new._attribute_easing = (
-            attribute_easing if attribute_easing is not None else self._attribute_easing
-        )
-        new._attribute_keystates = (
-            attribute_keystates
-            if attribute_keystates is not None
-            else self._attribute_keystates
-        )
-        new._interpolator = None
-        new._frame_fn = None
-        new._frame_base_state = None
+        new._compiled = None
         new._cache_frame_time = None
         new._cache_state = None
         new._cache_rendered_state = None
@@ -212,53 +170,6 @@ class VElement(BaseVElement, KeystateBuilder):
     def _replace_builder(self, new_builder: BuilderState) -> "VElement":
         """Return a new VElement with the updated builder state."""
         return self._replace(builder=new_builder)
-
-    def _replace_attributes(
-        self,
-        new_builder: BuilderState,
-        new_easing: dict[str, EasingFunction] | None,
-        new_keystates: AttributeKeyStatesDict | None,
-    ) -> "VElement":
-        """Return a new VElement with updated builder and attribute settings."""
-        return self._replace(
-            builder=new_builder,
-            attribute_easing=new_easing,
-            attribute_keystates=new_keystates,
-        )
-
-    def _ensure_built(self) -> None:
-        """Lazy-initialize the interpolation pipeline from builder state."""
-        if self._builder is None:
-            return
-
-        # frame_fn bypasses the keystate/interpolation system entirely
-        if self._builder.frame_fn is not None:
-            self._frame_fn = self._builder.frame_fn
-            self._frame_base_state = self._builder.frame_base_state
-            self._builder = None
-            return
-
-        # Use builder mixin to finalize
-        keystates, attribute_timelines = self._finalize_build()
-
-        # Initialize interpolation systems
-        from svan2d.transition.easing_resolver import EasingResolver
-        from svan2d.transition.interpolation_engine import InterpolationEngine
-
-        easing_resolver = EasingResolver(self._attribute_easing)
-        interpolation_engine = InterpolationEngine(easing_resolver)
-
-        # Store keystates and create interpolator
-        self._keystates_list = keystates
-
-        self._interpolator = StateInterpolator(
-            keystates=keystates,
-            attribute_timelines=attribute_timelines,
-            easing_resolver=easing_resolver,
-            interpolation_engine=interpolation_engine,
-            vertex_aligner=VertexAligner(),
-            get_vertex_buffer=self._get_vertex_buffer,
-        )
 
     # =========================================================================
     # VElement-specific builder methods
@@ -289,25 +200,12 @@ class VElement(BaseVElement, KeystateBuilder):
         Useful when rebuilding a still-image VElement as an animated one —
         extract the base state, then construct a new VElement with animation keystates.
         """
-        if self._builder is None:
-            raise RuntimeError(
-                "Cannot access base_state after the element has been built. "
-                "Any call to render(), render_at_frame_time(), get_frame(), or "
-                "is_animatable() triggers the build. Call base_state before any of these."
-            )
         if not self._builder.keystates:
             raise RuntimeError("VElement has no keystates.")
         return self._builder.keystates[0].state
 
     def segment(self, segment_result: list[KeyState]) -> "VElement":
         """Add keystates from a segment function result. Returns new VElement."""
-        if self._builder is None:
-            raise RuntimeError(
-                "Cannot modify VElement after the element has been built. "
-                "Any call to render(), render_at_frame_time(), get_frame(), or "
-                "is_animatable() triggers the build. Apply .segment() before any of these."
-            )
-
         # Build new keystates tuple
         new_keystates = self._builder.keystates + tuple(
             KeystateTuple(
@@ -337,14 +235,7 @@ class VElement(BaseVElement, KeystateBuilder):
         if self._is_frozen_at(t):
             return self._frozen_render
 
-        self._ensure_built()
-
-        if self._frame_fn is not None:
-            interpolated_state = self._frame_fn(self._frame_base_state, t)
-        else:
-            assert self._interpolator is not None
-            interpolated_state = self._interpolator.get_state_at_time(t)
-
+        interpolated_state = self._timeline.state_at(t)
         if interpolated_state is None:
             return None
 
@@ -357,17 +248,12 @@ class VElement(BaseVElement, KeystateBuilder):
 
     def get_frame(self, t: float) -> State | None:
         """Get the interpolated state at a specific time."""
-        self._ensure_built()
         t = self._local_time(t)
         # Intra-frame cache: same t requested twice in one scene pass reuses
         # the previously computed state instead of re-running interpolation.
         if self._cache_frame_time is not None and self._cache_frame_time == t:
             return self._cache_state
-        if self._frame_fn is not None:
-            state = self._frame_fn(self._frame_base_state, t)
-        else:
-            assert self._interpolator is not None
-            state = self._interpolator.get_state_at_time(t)
+        state = self._timeline.state_at(t)
         if state is not None and (self.mask_element or self.clip_elements):
             state = self._apply_velement_clips(state, t)
         self._cache_frame_time = t
@@ -409,10 +295,7 @@ class VElement(BaseVElement, KeystateBuilder):
 
     def is_animatable(self) -> bool:
         """Check if this element can be animated."""
-        self._ensure_built()
-        if self._frame_fn is not None:
-            return True
-        return len(self._keystates_list) > 1 or bool(self._attribute_keystates)
+        return self._timeline.is_animatable
 
     # =========================================================================
     # Internal helpers
@@ -439,21 +322,6 @@ class VElement(BaseVElement, KeystateBuilder):
             mask_state=mask_state_at_t if mask_state_at_t is not None else state.mask_state,
             clip_states=clip_states_at_t if clip_states_at_t is not None else state.clip_states,
         )
-
-    def _get_vertex_buffer(
-        self, num_verts: int, num_vertex_loops: int
-    ) -> tuple[Points2D, list[Points2D]]:
-        """Get or create reusable vertex buffer, keyed by (vertex_count, hole_count) to avoid per-frame allocation."""
-        key = (num_verts, num_vertex_loops)
-        if key not in self._vertex_buffer_cache:
-            outer_buffer = [Point2D(0.0, 0.0) for _ in range(num_verts)]
-            hole_buffers = [
-                [Point2D(0.0, 0.0) for _ in range(num_verts)]
-                for _ in range(num_vertex_loops)
-            ]
-            self._vertex_buffer_cache[key] = (outer_buffer, hole_buffers)
-
-        return self._vertex_buffer_cache[key]
 
     def _ensure_shapes_matched(
         self,

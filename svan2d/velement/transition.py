@@ -69,3 +69,31 @@ class TransitionConfig:
             f"\tcovers_boundaries={self.covers_boundaries}\n"
             f")"
         )
+
+
+def merge_transitions(
+    base: TransitionConfig | None, new: TransitionConfig
+) -> TransitionConfig:
+    """`new` on top of `base`: the per-field dicts are merged, with `new` winning
+    per field, and everything else `new` leaves unset comes from `base`."""
+    if base is None:
+        return new
+    return TransitionConfig(
+        easing=new.easing if new.easing is not None else base.easing,
+        easing_dict={**(base.easing_dict or {}), **(new.easing_dict or {})} or None,
+        morphing_config=(
+            new.morphing_config
+            if new.morphing_config is not None
+            else base.morphing_config
+        ),
+        interpolation_dict=(
+            {**(base.interpolation_dict or {}), **(new.interpolation_dict or {})} or None
+        ),
+        exact_rotation=new.exact_rotation or base.exact_rotation,
+        state_interpolation=(
+            new.state_interpolation
+            if new.state_interpolation is not None
+            else base.state_interpolation
+        ),
+        covers_boundaries=new.covers_boundaries or base.covers_boundaries,
+    )

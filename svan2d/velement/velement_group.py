@@ -104,9 +104,10 @@ class VElementGroup(BaseVElement, KeystateBuilder):
         self._last_frame_time: float = 0.0
 
         # Frozen render: set when the group state and all child states are
-        # is_final, and the rendered <g> is safe to reuse. Cleared by _replace.
-        self._frozen_render: dw.Group | None = None
-        self._frozen_state: VElementGroupState | None = None
+        # is_final, valid from that time (_frozen_from) on. Cleared by _replace.
+        self._frozen_render = None
+        self._frozen_state = None
+        self._frozen_from = None
 
         # Handle static state convenience parameter
         if state is not None:
@@ -153,6 +154,7 @@ class VElementGroup(BaseVElement, KeystateBuilder):
         new._last_frame_time = 0.0
         new._frozen_render = None
         new._frozen_state = None
+        new._frozen_from = None
         return new
 
     def _replace_builder(self, new_builder: BuilderState) -> "VElementGroup":
@@ -267,13 +269,11 @@ class VElementGroup(BaseVElement, KeystateBuilder):
         self, t: float, drawing: dw.Drawing | None = None
     ) -> dw.Group | None:
         """Render the element transform group at a specific animation time."""
-        if self._frozen_render is not None:
-            return self._frozen_render
+        t = self._local_time(t)
+        if self._is_frozen_at(t):
+            return cast(dw.Group, self._frozen_render)
 
         self._ensure_built()
-
-        if self.group_easing is not None:
-            t = self.group_easing(t)
 
         if self._frame_fn is not None:
             group_state = self._frame_fn(self._frame_base_state, t)
@@ -293,19 +293,16 @@ class VElementGroup(BaseVElement, KeystateBuilder):
 
         For VElementGroup, the AND-rule applies: the returned state is_final
         only if the group's own interpolated state is final AND every child's
-        state at this frame is also final and cache-safe. This keeps the
-        VScene-level freeze gate consistent without having VScene reach into
-        group internals.
+        state at this frame is also final. This keeps the VScene-level freeze
+        gate consistent without having VScene reach into group internals.
         """
-        if self._frozen_state is not None:
-            return self._frozen_state
+        t = self._local_time(t)
+        self._last_frame_time = t  # Cache for render_state
+
+        if self._is_frozen_at(t):
+            return cast(VElementGroupState, self._frozen_state)
 
         self._ensure_built()
-
-        if self.group_easing is not None:
-            t = self.group_easing(t)
-
-        self._last_frame_time = t  # Cache for render_state
 
         if self._frame_fn is not None:
             state = self._frame_fn(self._frame_base_state, t)
@@ -317,17 +314,12 @@ class VElementGroup(BaseVElement, KeystateBuilder):
             return None
 
         if getattr(state, "is_final", False):
-            from svan2d.velement.velement import is_cache_safe
             for child in self.elements:
                 if not hasattr(child, "get_frame"):
                     state = replace(state, is_final=False)
                     break
                 cs = child.get_frame(t)
-                if (
-                    cs is None
-                    or not getattr(cs, "is_final", False)
-                    or not is_cache_safe(cs)
-                ):
+                if cs is None or not getattr(cs, "is_final", False):
                     state = replace(state, is_final=False)
                     break
 
@@ -340,8 +332,8 @@ class VElementGroup(BaseVElement, KeystateBuilder):
 
         Uses _last_frame_time (set by get_frame) to render children at the correct time.
         """
-        if self._frozen_render is not None:
-            return self._frozen_render
+        if self._is_frozen_at(self._last_frame_time):
+            return cast(dw.Group, self._frozen_render)
         if state is None:
             return None
         return self._render_group_state(state, self._last_frame_time, drawing)
@@ -401,12 +393,6 @@ class VElementGroup(BaseVElement, KeystateBuilder):
         sorted_children = sorted(self.elements, key=get_z_index)
 
         for child in sorted_children:
-            # Reuse a child's frozen render when available
-            child_frozen = getattr(type(child), "_HAS_FREEZE_CACHE", False) and child._frozen_render
-            if child_frozen:
-                content.append(child._frozen_render)
-                continue
-
             # Static children render at t=0.0 — the same thing child.render()
             # does, but render() has no way to take the drawing.
             child_element = child.render_at_frame_time(
@@ -428,6 +414,10 @@ class VElementGroup(BaseVElement, KeystateBuilder):
     # =========================================================================
     # Internal helpers
     # =========================================================================
+
+    def _local_time(self, t: float) -> float:
+        """The time this group is evaluated at when its scene or group is at `t`."""
+        return self.group_easing(t) if self.group_easing is not None else t
 
     def _apply_velement_clips(
         self, state: VElementGroupState, t: float
@@ -485,10 +475,10 @@ class VElementGroup(BaseVElement, KeystateBuilder):
             transform_parts.append(f"scale({state.scale})")
 
         if state.skew_x != 0:
-            transform_parts.append(f"skewX({state.skew_x})")
+            transform_parts.append(f"skewX({-state.skew_x})")
 
         if state.skew_y != 0:
-            transform_parts.append(f"skewY({state.skew_y})")
+            transform_parts.append(f"skewY({-state.skew_y})")
 
         if has_transform_origin and (has_rotation or has_non_uniform_scale or has_skew):
             transform_parts.append(

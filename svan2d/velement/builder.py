@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -20,7 +20,12 @@ from svan2d.velement.keystate_parser import (
     parse_attribute_keystates,
     parse_element_keystates,
 )
-from svan2d.velement.transition import CurveFunction, EasingFunction, TransitionConfig
+from svan2d.velement.transition import (
+    CurveFunction,
+    EasingFunction,
+    TransitionConfig,
+    merge_transitions,
+)
 
 if TYPE_CHECKING:
     from svan2d.velement.morphing import MorphingConfig
@@ -48,40 +53,10 @@ class BuilderState:
 
     def with_keystate(self, keystate: KeystateTuple) -> "BuilderState":
         """Return new BuilderState with keystate added."""
-        return BuilderState(
+        return replace(
+            self,
             keystates=self.keystates + (keystate,),
             pending_transition=None,  # Reset pending after adding keystate
-            default_transition=self.default_transition,
-            interpolation_dict=self.interpolation_dict,
-        )
-
-    def with_pending_transition(self, transition: TransitionConfig) -> "BuilderState":
-        """Return new BuilderState with pending transition set."""
-        return BuilderState(
-            keystates=self.keystates,
-            pending_transition=transition,
-            default_transition=self.default_transition,
-            interpolation_dict=self.interpolation_dict,
-        )
-
-    def with_default_transition(self, transition: TransitionConfig) -> "BuilderState":
-        """Return new BuilderState with default transition set."""
-        return BuilderState(
-            keystates=self.keystates,
-            pending_transition=self.pending_transition,
-            default_transition=transition,
-            interpolation_dict=self.interpolation_dict,
-        )
-
-    def with_interpolation_dict(
-        self, interpolation_dict: dict[str, Any]
-    ) -> "BuilderState":
-        """Return new BuilderState with interpolation_dict set."""
-        return BuilderState(
-            keystates=self.keystates,
-            pending_transition=self.pending_transition,
-            default_transition=self.default_transition,
-            interpolation_dict=interpolation_dict,
         )
 
     def with_last_keystate_updated(
@@ -91,19 +66,11 @@ class BuilderState:
         if not self.keystates:
             return self
 
-        prev = self.keystates[-1]
-        updated_keystate = KeystateTuple(
-            prev.state,
-            prev.outgoing_state,
-            prev.time,
-            transition,
-            prev.render_index,
-        )
-        return BuilderState(
+        updated_keystate = self.keystates[-1]._replace(transition_config=transition)
+        return replace(
+            self,
             keystates=self.keystates[:-1] + (updated_keystate,),
             pending_transition=None,
-            default_transition=self.default_transition,
-            interpolation_dict=self.interpolation_dict,
         )
 
 
@@ -307,9 +274,9 @@ class KeystateBuilder:
         if len(self._builder.keystates) == 0:
             raise ValueError("transition() cannot be called before the first keystate")
 
-        # Merge with pending transition if exists
-        if self._builder.pending_transition is None:
-            new_transition = TransitionConfig(
+        new_transition = merge_transitions(
+            self._builder.pending_transition,
+            TransitionConfig(
                 easing=easing,
                 easing_dict=easing_dict,
                 interpolation_dict=interpolation_dict,
@@ -317,62 +284,11 @@ class KeystateBuilder:
                 exact_rotation=exact_rotation,
                 state_interpolation=state_interpolation,
                 covers_boundaries=covers_boundaries,
-            )
-        else:
-            # easing: new call overrides pending
-            merged_easing_blanket = (
-                easing
-                if easing is not None
-                else self._builder.pending_transition.easing
-            )
-
-            merged_easing = self._builder.pending_transition.easing_dict or {}
-            if easing_dict:
-                merged_easing = {**merged_easing, **easing_dict}
-
-            merged_path = self._builder.pending_transition.interpolation_dict or {}
-            if interpolation_dict:
-                merged_path = {**merged_path, **interpolation_dict}
-
-            merged_morphing = (
-                morphing_config
-                if morphing_config is not None
-                else self._builder.pending_transition.morphing_config
-            )
-
-            # exact_rotation: new call overrides pending
-            merged_exact_rotation = (
-                exact_rotation
-                if exact_rotation
-                else self._builder.pending_transition.exact_rotation
-            )
-
-            # state_interpolation: new call overrides pending
-            merged_state_interpolation = (
-                state_interpolation
-                if state_interpolation is not None
-                else self._builder.pending_transition.state_interpolation
-            )
-
-            # covers_boundaries: new call overrides pending
-            merged_covers_boundaries = (
-                covers_boundaries
-                if covers_boundaries
-                else self._builder.pending_transition.covers_boundaries
-            )
-
-            new_transition = TransitionConfig(
-                easing=merged_easing_blanket,
-                easing_dict=merged_easing if merged_easing else None,
-                interpolation_dict=merged_path if merged_path else None,
-                morphing_config=merged_morphing,
-                exact_rotation=merged_exact_rotation,
-                state_interpolation=merged_state_interpolation,
-                covers_boundaries=merged_covers_boundaries,
-            )
-
-        new_builder = self._builder.with_pending_transition(new_transition)
-        return self._replace_builder(new_builder)
+            ),
+        )
+        return self._replace_builder(
+            replace(self._builder, pending_transition=new_transition)
+        )
 
     def frame_fn(
         self: T,
@@ -399,15 +315,9 @@ class KeystateBuilder:
                 "is_animatable() triggers the build. Call frame_fn() before any of these."
             )
 
-        new_builder = BuilderState(
-            keystates=self._builder.keystates,
-            pending_transition=self._builder.pending_transition,
-            default_transition=self._builder.default_transition,
-            interpolation_dict=self._builder.interpolation_dict,
-            frame_fn=fn,
-            frame_base_state=base_state,
+        return self._replace_builder(
+            replace(self._builder, frame_fn=fn, frame_base_state=base_state)
         )
-        return self._replace_builder(new_builder)
 
     def default_transition(
         self: T,
@@ -416,6 +326,8 @@ class KeystateBuilder:
         interpolation_dict: dict[str, Any] | None = None,
         morphing: "MorphingConfig | None" = None,
         state_interpolation: Callable | None = None,
+        exact_rotation: bool = False,
+        covers_boundaries: bool = False,
     ) -> T:
         """Set default transition parameters for all subsequent segments.
 
@@ -427,6 +339,9 @@ class KeystateBuilder:
             morphing: Morphing configuration to use as default
             state_interpolation: Optional callable (start_state, end_state, t) -> State that
                                 bypasses all per-field interpolation. t is raw segment t (0→1).
+            exact_rotation: If True, rotation uses the exact angle value, as in transition()
+            covers_boundaries: If True, state_interpolation is called at the segment's
+                              ends as well, as in transition()
 
         Returns:
             New instance with default transition set
@@ -434,53 +349,21 @@ class KeystateBuilder:
         if self._builder is None:
             raise RuntimeError("Cannot modify element after rendering has begun.")
 
-        if self._builder.default_transition is None:
-            new_default = TransitionConfig(
+        new_default = merge_transitions(
+            self._builder.default_transition,
+            TransitionConfig(
                 easing=easing,
                 easing_dict=easing_dict,
                 interpolation_dict=interpolation_dict,
                 morphing_config=morphing,
+                exact_rotation=exact_rotation,
                 state_interpolation=state_interpolation,
-            )
-        else:
-            # easing: new call overrides existing
-            merged_easing_blanket = (
-                easing
-                if easing is not None
-                else self._builder.default_transition.easing
-            )
-
-            merged_easing = self._builder.default_transition.easing_dict or {}
-            if easing_dict:
-                merged_easing = {**merged_easing, **easing_dict}
-
-            merged_path = self._builder.default_transition.interpolation_dict or {}
-            if interpolation_dict:
-                merged_path = {**merged_path, **interpolation_dict}
-
-            merged_morphing = (
-                morphing
-                if morphing is not None
-                else self._builder.default_transition.morphing_config
-            )
-
-            # state_interpolation: new call overrides pending
-            merged_state_interpolation = (
-                state_interpolation
-                if state_interpolation is not None
-                else self._builder.default_transition.state_interpolation
-            )
-
-            new_default = TransitionConfig(
-                easing=merged_easing_blanket,
-                easing_dict=merged_easing if merged_easing else None,
-                interpolation_dict=merged_path if merged_path else None,
-                morphing_config=merged_morphing,
-                state_interpolation=merged_state_interpolation,
-            )
-
-        new_builder = self._builder.with_default_transition(new_default)
-        return self._replace_builder(new_builder)
+                covers_boundaries=covers_boundaries,
+            ),
+        )
+        return self._replace_builder(
+            replace(self._builder, default_transition=new_default)
+        )
 
     def attributes(
         self: T,
@@ -508,7 +391,9 @@ class KeystateBuilder:
         if easing_dict is not None:
             new_easing = easing_dict
         if interpolation_dict is not None:
-            new_builder = new_builder.with_interpolation_dict(interpolation_dict)
+            new_builder = replace(
+                new_builder, interpolation_dict=interpolation_dict
+            )
         if keystates_dict is not None:
             new_keystates = keystates_dict
 
@@ -525,16 +410,9 @@ class KeystateBuilder:
             return TransitionConfig(interpolation_dict=self._builder.interpolation_dict)
 
         # Segment path takes precedence, element path fills gaps
-        segment_path = transition_config.interpolation_dict or {}
-        merged_path = {**self._builder.interpolation_dict, **segment_path}
-
-        return TransitionConfig(
-            easing=transition_config.easing,
-            easing_dict=transition_config.easing_dict,
-            morphing_config=transition_config.morphing_config,
-            interpolation_dict=merged_path if merged_path else None,
-            exact_rotation=transition_config.exact_rotation,
-            state_interpolation=transition_config.state_interpolation,
+        return merge_transitions(
+            TransitionConfig(interpolation_dict=self._builder.interpolation_dict),
+            transition_config,
         )
 
     def _finalize_build(self) -> tuple[list[KeyState], dict]:
@@ -586,12 +464,7 @@ class KeystateBuilder:
         # Explicit at= is preserved (user intentionally pinned to one time point).
         if len(self._builder.keystates) == 1 and self._builder.keystates[0].time is None:
             ks = self._builder.keystates[0]
-            self._builder = BuilderState(
-                keystates=(ks, ks),
-                pending_transition=self._builder.pending_transition,
-                default_transition=self._builder.default_transition,
-                interpolation_dict=self._builder.interpolation_dict,
-            )
+            self._builder = replace(self._builder, keystates=(ks, ks))
 
         # Convert internal keystates to KeyState objects
         keystates: list[KeyState] = []

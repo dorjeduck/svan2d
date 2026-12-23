@@ -25,31 +25,6 @@ if TYPE_CHECKING:
     from svan2d.velement.morphing import MorphingConfig
 
 
-def is_cache_safe(state: State) -> bool:
-    """True when a rendered element for *state* can be reused across drawings.
-
-    Clipping, masking, filters, and fill/stroke patterns/gradients are added
-    as <defs> on the specific Drawing passed to render(), and the rendered
-    element refers to those defs by ID. Sharing such an element with a
-    different Drawing breaks the reference, so those states are never cached.
-    """
-    if state.mask_state is not None or state.mask_states is not None:
-        return False
-    if state.clip_state is not None or state.clip_states is not None:
-        return False
-    if getattr(state, "filter", None) is not None:
-        return False
-    if getattr(state, "fill_pattern", None) is not None:
-        return False
-    if getattr(state, "fill_gradient", None) is not None:
-        return False
-    if getattr(state, "stroke_pattern", None) is not None:
-        return False
-    if getattr(state, "stroke_gradient", None) is not None:
-        return False
-    return True
-
-
 class VElement(BaseVElement, KeystateBuilder):
     """Central object that combines a renderer with its state(s).
 
@@ -98,6 +73,7 @@ class VElement(BaseVElement, KeystateBuilder):
         "_cache_rendered",
         "_frozen_render",
         "_frozen_state",
+        "_frozen_from",
         "_element_easing",
     )
 
@@ -154,10 +130,11 @@ class VElement(BaseVElement, KeystateBuilder):
         self._cache_rendered_state: State | None = None
         self._cache_rendered: dw.DrawingElement | None = None
 
-        # Frozen render: set once an element produces a state with is_final=True
-        # and remains valid for every subsequent frame. Cleared by _replace.
-        self._frozen_render: dw.DrawingElement | None = None
-        self._frozen_state: State | None = None
+        # Frozen render: set once an element produces a state with is_final=True,
+        # valid from that time (_frozen_from) on. Cleared by _replace.
+        self._frozen_render = None
+        self._frozen_state = None
+        self._frozen_from = None
 
         # Remaps the animation time before the element is evaluated; see
         # element_easing().
@@ -217,6 +194,7 @@ class VElement(BaseVElement, KeystateBuilder):
         new._cache_rendered = None
         new._frozen_render = None
         new._frozen_state = None
+        new._frozen_from = None
         new._element_easing = (
             self._element_easing if element_easing is _UNSET else element_easing
         )
@@ -341,13 +319,7 @@ class VElement(BaseVElement, KeystateBuilder):
             )
             for ks in segment_result
         )
-        new_builder = BuilderState(
-            keystates=new_keystates,  # type: ignore
-            pending_transition=self._builder.pending_transition,
-            default_transition=self._builder.default_transition,
-            interpolation_dict=self._builder.interpolation_dict,
-        )
-        return self._replace(builder=new_builder)
+        return self._replace(builder=replace(self._builder, keystates=new_keystates))
 
     # =========================================================================
     # Rendering
@@ -361,13 +333,11 @@ class VElement(BaseVElement, KeystateBuilder):
         self, t: float, drawing: dw.Drawing | None = None
     ) -> dw.DrawingElement | None:
         """Render the element at a specific animation time."""
-        if self._frozen_render is not None:
+        t = self._local_time(t)
+        if self._is_frozen_at(t):
             return self._frozen_render
 
         self._ensure_built()
-
-        if self._element_easing is not None:
-            t = self._element_easing(t)
 
         if self._frame_fn is not None:
             interpolated_state = self._frame_fn(self._frame_base_state, t)
@@ -388,8 +358,7 @@ class VElement(BaseVElement, KeystateBuilder):
     def get_frame(self, t: float) -> State | None:
         """Get the interpolated state at a specific time."""
         self._ensure_built()
-        if self._element_easing is not None:
-            t = self._element_easing(t)
+        t = self._local_time(t)
         # Intra-frame cache: same t requested twice in one scene pass reuses
         # the previously computed state instead of re-running interpolation.
         if self._cache_frame_time is not None and self._cache_frame_time == t:
@@ -412,9 +381,9 @@ class VElement(BaseVElement, KeystateBuilder):
 
         Cross-frame cache: if *state* is the same instance as the previously
         rendered state, or compares equal, the cached rendered element is
-        returned. Skipped for states that produce per-drawing defs (clip/mask/
-        filter/pattern/gradient), since those reference IDs on a specific
-        drawing's defs table and can't be safely shared across drawings.
+        returned. Only an element that added no defs to its drawing is kept:
+        one that did (clip, mask, filter, shape with holes) refers to them by
+        ID, and another drawing doesn't have them.
         """
         if state is None:
             return None
@@ -422,13 +391,14 @@ class VElement(BaseVElement, KeystateBuilder):
         cached_prev = self._cache_rendered_state
         cached_rendered = self._cache_rendered
         if cached_rendered is not None and cached_prev is not None:
-            if (state is cached_prev or state == cached_prev) and is_cache_safe(state):
+            if state is cached_prev or state == cached_prev:
                 return cached_rendered
 
         renderer = self._renderer or get_renderer_instance_for_state(state)
+        num_defs = len(drawing.other_defs) if drawing is not None else 0
         rendered = renderer.render(state, drawing=drawing)
 
-        if is_cache_safe(state):
+        if drawing is not None and len(drawing.other_defs) == num_defs:
             self._cache_rendered_state = state
             self._cache_rendered = rendered
         else:
@@ -447,6 +417,10 @@ class VElement(BaseVElement, KeystateBuilder):
     # =========================================================================
     # Internal helpers
     # =========================================================================
+
+    def _local_time(self, t: float) -> float:
+        """The time this element is evaluated at when its scene or group is at `t`."""
+        return self._element_easing(t) if self._element_easing is not None else t
 
     def _apply_velement_clips(self, state: State, t: float) -> State:
         """Resolve VElement-level clip/mask references into state-level fields at time *t*."""

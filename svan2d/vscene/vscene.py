@@ -14,7 +14,6 @@ import drawsvg as dw
 
 from svan2d.config import ConfigKey, get_config
 from svan2d.velement.base_velement import _UNSET, _Unset
-from svan2d.velement.velement import is_cache_safe
 from svan2d.core import Color, get_logger
 from svan2d.core.enums import Origin
 from svan2d.core.point2d import Point2D
@@ -716,12 +715,14 @@ class VScene:
         group = dw.Group(transform=transform) if transform else dw.Group()
 
         # Pre-compute interpolated states once for all elements.
-        # Elements with a stored _frozen_render skip get_frame entirely — their
-        # state is by contract identical to the frame the freeze was captured.
+        # Elements frozen at this time skip get_frame entirely — their state is
+        # by contract identical to the frame the freeze was captured.
         element_states = []
         for element in self.elements:
             supports_freeze = getattr(type(element), "_HAS_FREEZE_CACHE", False)
-            if supports_freeze and element._frozen_render is not None:
+            if supports_freeze and element._is_frozen_at(
+                element._local_time(frame_time)
+            ):
                 element_states.append((element, element._frozen_state))
                 continue
 
@@ -741,23 +742,24 @@ class VScene:
         # Render elements using cached states
         for element, state in sorted_element_states:
             supports_freeze = getattr(type(element), "_HAS_FREEZE_CACHE", False)
-            if supports_freeze and element._frozen_render is not None:
+            local_t = element._local_time(frame_time) if supports_freeze else frame_time
+            if supports_freeze and element._is_frozen_at(local_t):
                 group.append(element._frozen_render)
                 continue
 
             if state is not None:
+                num_defs = len(drawing.other_defs)
                 rendered = element.render_state(state, drawing=drawing)
 
                 if rendered is not None:
                     group.append(rendered)
+                    # A render that added defs belongs to this drawing alone
                     if (
                         supports_freeze
                         and getattr(state, "is_final", False)
-                        and is_cache_safe(state)
-                        and element._frozen_render is None
+                        and len(drawing.other_defs) == num_defs
                     ):
-                        element._frozen_render = rendered
-                        element._frozen_state = state
+                        element._freeze(state, rendered, local_t)
 
         # Apply scene-level clipping/masking
         if self.clip_state is not None or self.mask_state is not None:
@@ -818,6 +820,9 @@ class VScene:
             wrapper = dw.Group(opacity=opacity)
             for elem in child_drawing.elements:
                 wrapper.append(elem)
+            # Copying only the elements would leave their clip/mask references dangling
+            for child_def in child_drawing.other_defs:
+                drawing.append_def(child_def)
             return wrapper
 
         if hasattr(overlay, "get_frame") and hasattr(overlay, "render_state"):

@@ -12,7 +12,10 @@ import drawsvg as dw
 
 from svan2d.core.color import Color
 from svan2d.core.enums import Origin
+from svan2d.core.transform import Translate, svg_transform
 from svan2d.vscene.base_vscene import BaseVScene, require_scene
+from svan2d.vscene.frame import CompositeFrame, PlacedScene, background_of
+from svan2d.vscene.rendering import background_rect
 
 if TYPE_CHECKING:
     from svan2d.vscene.render_session import RenderSession
@@ -189,101 +192,17 @@ class VSceneComposite(BaseVScene):
         Raises:
             ValueError: If frame_time is outside [0.0, 1.0]
         """
-        if not 0.0 <= frame_time <= 1.0:
-            raise ValueError(
-                f"frame_time must be between 0.0 and 1.0, got {frame_time}"
+        frame = self._frame_at(frame_time, render_scale, width, height)
+
+        drawing = dw.Drawing(frame.width, frame.height, origin=self.origin)
+        if frame.background is not None:
+            drawing.append(background_rect(frame.background))
+
+        for placed in frame.scenes:
+            child_drawing = placed.scene.to_drawing(
+                frame_time=frame_time, render_scale=placed.scale, session=session
             )
-
-        # Use explicit width/height if provided, otherwise calculate from render_scale
-        final_width = width if width is not None else self._total_width * render_scale
-        final_height = height if height is not None else self._total_height * render_scale
-
-        drawing = dw.Drawing(final_width, final_height, origin=self.origin)
-
-        # Draw background rectangle to fill any gaps from rounding/anti-aliasing
-        if self._background is not None:
-            if self.origin == Origin.CENTER:
-                bg_x = -final_width / 2
-                bg_y = -final_height / 2
-            else:  # top-left
-                bg_x = 0
-                bg_y = 0
-            drawing.append(
-                dw.Rectangle(
-                    bg_x,
-                    bg_y,
-                    final_width,
-                    final_height,
-                    fill=self._background.to_rgb_string(),
-                )
-            )
-
-        # Determine starting offset based on origin mode
-        # Use float for accumulation, round when creating transforms
-        if self._direction == "overlay":
-            offset = 0.0
-        elif self.origin == Origin.CENTER:
-            if self._direction == "horizontal":
-                offset = -self._total_width / 2 * render_scale
-            else:
-                offset = -self._total_height / 2 * render_scale
-        else:  # top-left
-            offset = 0.0
-
-        # Render each child scene with appropriate transforms
-        # Use slight overlap (1 pixel) between scenes to prevent anti-aliasing gaps
-        overlap = 1 * render_scale
-
-        for i, (scene, scale) in enumerate(zip(self._scenes, self._scales)):
-            child_drawing = scene.to_drawing(
-                frame_time=frame_time, render_scale=1.0, session=session
-            )
-
-            # Combined scale: child scale * render_scale
-            total_scale = scale * render_scale
-            child_origin = Origin(scene.origin)
-
-            # Compute child's visual top-left in composite coords
-            if self._direction == "horizontal":
-                if self.origin == Origin.CENTER:
-                    child_top_x = offset
-                    child_top_y = -scene.height * total_scale / 2
-                else:
-                    child_top_x = offset
-                    child_top_y = 0.0
-                offset += scene.width * total_scale + self._gap * render_scale
-                if i < len(self._scenes) - 1:
-                    offset -= overlap
-            elif self._direction == "vertical":
-                if self.origin == Origin.CENTER:
-                    child_top_x = -scene.width * total_scale / 2
-                    child_top_y = offset
-                else:
-                    child_top_x = 0.0
-                    child_top_y = offset
-                offset += scene.height * total_scale + self._gap * render_scale
-                if i < len(self._scenes) - 1:
-                    offset -= overlap
-            else:  # overlay
-                if self.origin == Origin.CENTER:
-                    child_top_x = -scene.width * total_scale / 2
-                    child_top_y = -scene.height * total_scale / 2
-                else:
-                    child_top_x = 0.0
-                    child_top_y = 0.0
-
-            # Adjust translate so child's origin (0,0) maps to correct position
-            if child_origin == Origin.CENTER:
-                tx = child_top_x + scene.width * total_scale / 2
-                ty = child_top_y + scene.height * total_scale / 2
-            else:  # top-left
-                tx = child_top_x
-                ty = child_top_y
-
-            transform = f"translate({round(tx)}, {round(ty)}) scale({total_scale})"
-
-            # Create group with transform and add child elements
-            group = dw.Group(transform=transform)
+            group = dw.Group(transform=svg_transform((Translate(placed.x, placed.y),)))
             for elem in child_drawing.elements:
                 group.append(elem)
             # Carry over the child's defs (e.g. scene-level clip/mask paths):
@@ -294,6 +213,68 @@ class VSceneComposite(BaseVScene):
             drawing.append(group)
 
         return drawing
+
+    def _frame_at(
+        self,
+        frame_time: float,
+        render_scale: float = 1.0,
+        width: float | None = None,
+        height: float | None = None,
+    ) -> CompositeFrame:
+        """Work out where the scenes stand.
+
+        The arguments mean what they mean for to_drawing. The scenes are all at
+        frame_time, and stay where they are.
+
+        Raises:
+            ValueError: If frame_time is outside [0.0, 1.0]
+        """
+        if not 0.0 <= frame_time <= 1.0:
+            raise ValueError(
+                f"frame_time must be between 0.0 and 1.0, got {frame_time}"
+            )
+
+        # Use explicit width/height if provided, otherwise calculate from render_scale
+        final_width = width if width is not None else self._total_width * render_scale
+        final_height = height if height is not None else self._total_height * render_scale
+
+        centered = self.origin == Origin.CENTER
+        horizontal = self._direction == "horizontal"
+        total = self._total_width if horizontal else self._total_height
+        offset = -total / 2 * render_scale if centered else 0.0
+        # Scenes overlap by a pixel so antialiasing leaves no seam between them
+        overlap = 1 * render_scale
+
+        placed = []
+        for scene, own_scale in zip(self._scenes, self._scales):
+            scale = own_scale * render_scale
+            child_w = scene.width * scale
+            child_h = scene.height * scale
+
+            # The scene's top left corner
+            x = -child_w / 2 if centered else 0.0
+            y = -child_h / 2 if centered else 0.0
+            if horizontal:
+                x = offset
+                offset += child_w + self._gap * render_scale
+                offset -= overlap
+            elif self._direction == "vertical":
+                y = offset
+                offset += child_h + self._gap * render_scale
+                offset -= overlap
+
+            if Origin(scene.origin) == Origin.CENTER:
+                x, y = x + child_w / 2, y + child_h / 2
+            placed.append(PlacedScene(scene, round(x), round(y), scale))
+
+        return CompositeFrame(
+            width=final_width,
+            height=final_height,
+            background=background_of(
+                self._background, 1.0, self.origin, final_width, final_height
+            ),
+            scenes=placed,
+        )
 
     def __repr__(self) -> str:
         return (

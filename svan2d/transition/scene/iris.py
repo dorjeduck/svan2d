@@ -85,28 +85,13 @@ class Iris(SceneTransition):
             Drawing with iris effect
         """
         drawing = self._create_drawing(ctx)
-        _, _, width, height = self._get_background_rect(ctx)
-
-        # Calculate center point
-        if self.center is not None:
-            center_x, center_y = self.center
-        elif ctx.origin == "center":
-            center_x, center_y = 0, 0
-        else:
-            center_x, center_y = width / 2, height / 2
-
-        # Max radius to cover entire scene from center
-        max_radius = math.sqrt(
-            (width / 2 + abs(center_x)) ** 2 + (height / 2 + abs(center_y)) ** 2
-        )
+        center_x, center_y, radius = self._circle(progress, ctx)
 
         # Generate unique ID for clip path
         clip_id = f"iris-{uuid4().hex[:8]}"
 
-        # Calculate current radius based on direction and progress
         if self.direction == "open":
             # Circle expands to reveal incoming scene
-            radius = max_radius * progress
             # Draw outgoing scene as background
             self._append_scene(drawing, drawing, scene_out, time_out, ctx)
 
@@ -121,7 +106,6 @@ class Iris(SceneTransition):
 
         else:  # close
             # Circle shrinks to hide outgoing scene
-            radius = max_radius * (1 - progress)
             # Draw incoming scene as background
             self._append_scene(drawing, drawing, scene_in, time_in, ctx)
 
@@ -135,6 +119,24 @@ class Iris(SceneTransition):
             drawing.append(out_group)
 
         return drawing
+
+    def _circle(self, progress: float, ctx: RenderContext) -> tuple[float, float, float]:
+        """The circle's center and radius in output pixels."""
+        _, _, width, height = self._get_background_rect(ctx)
+        if self.center is not None:
+            x, y = self.center
+            center_x, center_y = x * ctx.render_scale, y * ctx.render_scale
+        elif ctx.origin == "center":
+            center_x, center_y = 0, 0
+        else:
+            center_x, center_y = width / 2, height / 2
+
+        # Max radius to cover entire scene from center
+        max_radius = math.sqrt(
+            (width / 2 + abs(center_x)) ** 2 + (height / 2 + abs(center_y)) ** 2
+        )
+        opened = progress if self.direction == "open" else 1 - progress
+        return center_x, center_y, max_radius * opened
 
     def __repr__(self) -> str:
         return f"Iris(direction='{self.direction}', duration={self.duration})"

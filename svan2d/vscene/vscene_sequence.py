@@ -413,24 +413,13 @@ class VSceneSequence(BaseVScene):
 
         if frame.transition is not None:
             assert frame.scene_out is not None and frame.scene_in is not None
-            # The transition works over the whole output picture, in scene
-            # units.
-            ww = width if width is not None else self.width * render_scale
-            hh = height if height is not None else self.height * render_scale
-            ctx = RenderContext(
-                width=ww / render_scale,
-                height=hh / render_scale,
-                render_scale=render_scale,
-                origin=self.origin,
-                session=session,
-            )
             return frame.transition.composite(
                 scene_out=frame.scene_out,
                 scene_in=frame.scene_in,
                 progress=frame.progress,
                 time_out=frame.time_out,
                 time_in=frame.time_in,
-                ctx=ctx,
+                ctx=self._transition_context(render_scale, width, height, session),
             )
 
         assert frame.scene is not None
@@ -439,6 +428,24 @@ class VSceneSequence(BaseVScene):
             render_scale=render_scale,
             width=width,
             height=height,
+            session=session,
+        )
+
+    def _transition_context(
+        self,
+        render_scale: float,
+        width: float | None,
+        height: float | None,
+        session: RenderSession | None = None,
+    ) -> RenderContext:
+        """What a transition works over: the whole output picture, in scene units."""
+        ww = width if width is not None else self.width * render_scale
+        hh = height if height is not None else self.height * render_scale
+        return RenderContext(
+            width=ww / render_scale,
+            height=hh / render_scale,
+            render_scale=render_scale,
+            origin=self.origin,
             session=session,
         )
 

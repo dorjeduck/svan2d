@@ -5,10 +5,11 @@ Computes the union bounding box of all elements in a scene at a given time.
 
 from __future__ import annotations
 
-import math
 from typing import TYPE_CHECKING
 
+from svan2d.core.transform import transformed_point
 from svan2d.primitive.state.bounds import state_bounds
+from svan2d.velement.velement_group import VElementGroup, group_transform
 
 if TYPE_CHECKING:
     from svan2d.primitive.state.base import State
@@ -63,24 +64,17 @@ def _is_visible(state: State) -> bool:
 def _group_bounds(
     bounds: tuple[float, float, float, float], state: VElementGroupState
 ) -> tuple[float, float, float, float]:
-    """The bounds after the group's transform, which VElementGroup draws with
-    (_build_transform_string), in the scene's Y-up coordinates."""
+    """The bounds after the group's transform, in the scene's Y-up coordinates."""
     min_x, min_y, max_x, max_y = bounds
-    origin_x, origin_y = state.transform_origin_x, -state.transform_origin_y
-    skew_x = math.tan(math.radians(state.skew_x))
-    skew_y = math.tan(math.radians(state.skew_y))
-    cos_r = math.cos(math.radians(state.rotation))
-    sin_r = math.sin(math.radians(state.rotation))
-
-    xs, ys = [], []
-    for x, y in ((min_x, min_y), (max_x, min_y), (max_x, max_y), (min_x, max_y)):
-        x, y = x - origin_x, y - origin_y
-        y += x * skew_y
-        x += y * skew_x
-        x, y = x * state.scale * state.scale_x, y * state.scale * state.scale_y
-        x, y = x * cos_r - y * sin_r, x * sin_r + y * cos_r
-        xs.append(x + state.pos.x + origin_x)
-        ys.append(y + state.pos.y + origin_y)
+    transform = group_transform(state)
+    # The transform's own coordinates have y down
+    corners = [
+        transformed_point(transform, x, -y)
+        for x in (min_x, max_x)
+        for y in (min_y, max_y)
+    ]
+    xs = [x for x, _ in corners]
+    ys = [-y for _, y in corners]
     return (min(xs), min(ys), max(xs), max(ys))
 
 
@@ -91,8 +85,6 @@ def _collect_bounds(
     exclude: set[int] | None = None,
 ) -> None:
     """Recursively collect bounds from elements and groups."""
-    from svan2d.velement.velement_group import VElementGroup
-
     for element in elements:
         if exclude and id(element) in exclude:
             continue

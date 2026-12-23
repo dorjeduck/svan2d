@@ -8,6 +8,18 @@ import drawsvg as dw
 
 if TYPE_CHECKING:
     from svan2d.primitive.state.base import State
+    from svan2d.vscene.frame import Background
+
+
+def background_rect(background: Background) -> dw.Rectangle:
+    return dw.Rectangle(
+        background.x,
+        background.y,
+        background.width,
+        background.height,
+        fill=background.color.to_rgb_string(),
+        fill_opacity=background.opacity,
+    )
 
 
 def apply_scene_clipping(

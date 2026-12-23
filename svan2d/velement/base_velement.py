@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from enum import Enum, auto
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable, Iterable, TypeAlias
 
 import drawsvg as dw
 
@@ -18,6 +18,9 @@ _UNSET = _Unset.UNSET
 
 if TYPE_CHECKING:
     from svan2d.primitive.state.base import State
+
+# An element and the state it is drawn in
+Drawn: TypeAlias = "tuple[BaseVElement, State]"
 
 
 class BaseVElement(ABC):
@@ -71,6 +74,25 @@ class BaseVElement(ABC):
     def _local_time(self, t: float) -> float:
         """The time this element is evaluated at when its scene or group is at `t`."""
         return t
+
+
+def drawn_at(
+    elements: Iterable[BaseVElement],
+    t: float,
+    state_at: Callable[[BaseVElement, float], State | None] | None = None,
+) -> list[Drawn]:
+    """The elements that exist at `t` with their states, in drawing order.
+
+    That is by z_index, and as given where it is the same. `state_at` works a
+    state out in place of the element's own get_frame.
+    """
+    drawn: list[Drawn] = []
+    for element in elements:
+        state = element.get_frame(t) if state_at is None else state_at(element, t)
+        if state is not None:
+            drawn.append((element, state))
+    drawn.sort(key=lambda pair: pair[1].z_index)
+    return drawn
 
 
 def require_element(value: object) -> BaseVElement:

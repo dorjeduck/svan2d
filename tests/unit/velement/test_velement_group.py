@@ -100,10 +100,12 @@ class TestGroupEasing:
 
 class TestGroupTransform:
     def test_a_group_skews_the_way_an_element_does(self):
+        from svan2d.core.transform import svg_transform
         from svan2d.primitive.renderer.base import Renderer
         from svan2d.primitive.state.circle import CircleState
+        from svan2d.velement.velement_group import group_transform
 
         skew = {"skew_x": 20, "skew_y": -10}
-        group = VElementGroup()._build_transform_string(VElementGroupState(**skew))
+        group = svg_transform(group_transform(VElementGroupState(**skew)))
         assert group == Renderer._build_transform_string(CircleState(**skew))
         assert group == "skewX(-20) skewY(10)"

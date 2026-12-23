@@ -304,6 +304,34 @@ def test_nested_composite(tmp_path):
 
 
 @pytest.mark.integration
+def test_enlarged_composite_in_a_composite_stands_where_svg_puts_it(tmp_path):
+    def plain(color, width, height):
+        return VScene(width=width, height=height, background=Color(color))
+
+    # The row is enlarged tenfold, so half a unit in it is five output pixels
+    row = VSceneComposite([plain("#aa0000", 11, 10), plain("#00aa00", 10, 10), plain("#0000aa", 13, 10)])
+    composite = VSceneComposite([row, plain("#ffff00", 340, 60)], direction="vertical")
+    w, h = int(composite.width), int(composite.height)
+
+    def borders(converter):
+        line = _png(converter, composite, tmp_path, "row.png", 0.0, w, h)[20, :, :3]
+        return np.nonzero(np.abs(np.diff(line, axis=0)).max(axis=1) > 60)[0].tolist()
+
+    assert borders(SkiaSvgConverter()) == borders(ResvgSvgConverter())
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("converter", [SkiaSvgConverter, ResvgSvgConverter])
+@pytest.mark.parametrize("direction", ["open", "close"])
+def test_iris_center_is_in_scene_units(tmp_path, converter, direction):
+    sequence = _sequence(Iris(direction=direction, duration=0.4, center=(50, -40)))
+    once = _png(converter(), sequence, tmp_path, "once.png", 0.5, W, H)
+    twice = _png(converter(), sequence, tmp_path, "twice.png", 0.5, W * 2, H * 2)
+    # The two scenes' backgrounds are 32 apart, which the usual 40 wouldn't see
+    assert (np.abs(once - twice[::2, ::2]).max(axis=2) > 10).mean() < 0.03
+
+
+@pytest.mark.integration
 @pytest.mark.parametrize("t", [0.0, 0.5, 1.0])
 def test_composite_of_clipped_scene_with_moving_camera(tmp_path, t):
     # Moonscape's shape: a margin, a square stage clipped to itself with a
@@ -513,6 +541,15 @@ def test_group_transform(tmp_path, fields):
     ))
     group = VElementGroup(elements=[child]).keystate(VElementGroupState(**fields))
     assert_matches_resvg(_scene().add_element(group), tmp_path)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("at", [0.0, 0.5])
+@pytest.mark.parametrize("t", [0.0, 0.5])
+def test_group_child_with_one_keystate(tmp_path, at, t):
+    child = VElement().keystate(_rect(), at=at)
+    group = VElementGroup(state=VElementGroupState(), elements=[child])
+    assert_matches_resvg(_scene().add_element(group), tmp_path, t=t)
 
 
 # --------------------------------------------------------------------------

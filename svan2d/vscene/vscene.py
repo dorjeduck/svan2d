@@ -16,6 +16,7 @@ from svan2d.config import ConfigKey, get_config
 from svan2d.core import Color, get_logger
 from svan2d.core.enums import Origin
 from svan2d.core.point2d import Point2D
+from svan2d.core.transform import svg_transform
 from svan2d.transition.pause import (
     PauseDescriptor,
     build_pause_easing,
@@ -26,6 +27,7 @@ from svan2d.velement.base_velement import (
     _UNSET,
     BaseVElement,
     _Unset,
+    drawn_at,
     require_element,
 )
 from svan2d.velement.builder import KeystateBuilder
@@ -40,6 +42,7 @@ OffsetFunc: TypeAlias = Callable[[float], Point2D]  # t -> Point2D
 RotationFunc: TypeAlias = Callable[[float], float]  # t -> degrees
 from svan2d.vscene.base_vscene import BaseVScene
 from svan2d.vscene.camera_state import CameraState
+from svan2d.vscene.frame import OverlayFrame, SceneFrame, background_of
 from svan2d.vscene.render_session import RenderSession
 
 if TYPE_CHECKING:
@@ -680,85 +683,27 @@ class VScene(BaseVScene):
             ValueError: If frame_time is outside [0.0, 1.0]
         """
 
-        # Validation
-        if not 0.0 <= frame_time <= 1.0:
-            raise ValueError(
-                f"frame_time must be between 0.0 and 1.0, got {frame_time}"
-            )
-
-        # Apply reverse if set
-        if self.reverse:
-            frame_time = 1.0 - frame_time
-
-        # Raw (un-eased) time is preserved for the pause-overlay pass.
-        raw_t = frame_time
-
-        # Compose pause easing (if any) with user-supplied timeline_easing,
-        # then apply.
-        effective_easing, pause_windows = self._resolve_pause_easing()
-        if effective_easing is not None:
-            frame_time = effective_easing(frame_time)
-
-        # Calculate final dimensions
-        ww = width if width is not None else render_scale * self.width
-        hh = height if height is not None else render_scale * self.height
-
-        drawing = dw.Drawing(ww, hh, origin=self.origin)
-
-        # Add background. `if self.background` rather than `is not None`: the
-        # default background is Color.NONE, which is an object but falsy, and
-        # would otherwise append a fill="none" rectangle to every drawing.
-        if self.background and self.background_opacity > 0.0:
-            if self.origin == Origin.CENTER:
-                bg_x, bg_y = -ww / 2, -hh / 2
-            else:  # top-left
-                bg_x, bg_y = 0, 0
-
-            drawing.append(
-                dw.Rectangle(
-                    bg_x,
-                    bg_y,
-                    ww,
-                    hh,
-                    fill=self.background.to_rgb_string(),
-                    fill_opacity=self.background_opacity,
-                )
-            )
-
-        # Create global transform group (use animated camera if available).
-        # It is built in scene units: the output scale goes on a group around
-        # everything, so the camera's pivot and the scene's clip/mask, which
-        # sits outside the camera, are scaled with the rest.
-        camera_state = self._get_camera_state_at_time(frame_time)
-        needs_centering = self.origin != Origin.CENTER and self._camera_offset_func is not None
-        vp_w, vp_h = (ww / render_scale, hh / render_scale) if needs_centering else (0.0, 0.0)
-        transform = camera_mod.build_camera_transform(camera_state, 1.0, vp_w, vp_h)
-        group = dw.Group(transform=transform) if transform else dw.Group()
-
         # A frame without a session stands alone
         if session is None:
             session = RenderSession()
 
-        # Pre-compute interpolated states once for all elements
-        element_states = []
-        for element in self.elements:
-            state = session.state_at(element, frame_time)
-            element_states.append((element, state))
+        frame = self._frame_at(
+            frame_time, render_scale, width, height, session.state_at
+        )
+        drawing = dw.Drawing(frame.width, frame.height, origin=self.origin)
+        if frame.background is not None:
+            drawing.append(rendering_mod.background_rect(frame.background))
 
-        # Sort by z_index using pre-computed states
-        def get_z_index(elem_state_tuple) -> float:
-            _, state = elem_state_tuple
-            return state.z_index if state is not None else 0.0
+        # The camera is in scene units: the output scale goes on a group around
+        # everything, so the camera's pivot and the scene's clip/mask, which
+        # sits outside the camera, are scaled with the rest.
+        transform = svg_transform(frame.camera)
+        group = dw.Group(transform=transform) if transform else dw.Group()
 
-        sorted_element_states = sorted(element_states, key=get_z_index)
-
-        # Render elements using cached states
-        for element, state in sorted_element_states:
-            if state is not None:
-                rendered = session.render(element, state, frame_time, drawing)
-
-                if rendered is not None:
-                    group.append(rendered)
+        for element, state in frame.drawn:
+            rendered = session.render(element, state, frame.time, drawing)
+            if rendered is not None:
+                group.append(rendered)
 
         # Apply scene-level clipping/masking
         if self.clip_state is not None or self.mask_state is not None:
@@ -773,49 +718,98 @@ class VScene(BaseVScene):
 
         drawing.append(group)
 
-        # Pause-overlay pass: drawn on top of the main element pass, addressed
-        # by *raw* time (pre-easing) so each overlay's local time advances
-        # while the main scene is held frozen.
-        if self._pauses and pause_windows:
-            for descriptor, window in zip(self._pauses, pause_windows):
-                if descriptor.overlay is None:
-                    continue
-                start, end = window
-                if raw_t < start or raw_t > end:
-                    continue
-                opacity = pause_opacity(raw_t, window, descriptor.fade)
-                if opacity <= 0.0:
-                    continue
-                local_t = local_pause_t(raw_t, window)
-                overlay_group = self._render_pause_overlay(
-                    descriptor.overlay,
-                    local_t,
-                    opacity,
-                    drawing,
-                    render_scale,
-                    session,
-                )
-                if overlay_group is not None:
-                    drawing.append(overlay_group)
+        # On top of everything
+        for shown in frame.overlays:
+            overlay_group = self._render_pause_overlay(
+                shown, drawing, render_scale, session
+            )
+            if overlay_group is not None:
+                drawing.append(overlay_group)
 
         return drawing
 
+    def _frame_at(
+        self,
+        frame_time: float,
+        render_scale: float = 1.0,
+        width: float | None = None,
+        height: float | None = None,
+        state_at: Callable[[BaseVElement, float], State | None] | None = None,
+    ) -> SceneFrame:
+        """Work out what the scene shows at frame_time.
+
+        The arguments mean what they mean for to_drawing; `state_at` is for
+        drawn_at.
+
+        Raises:
+            ValueError: If frame_time is outside [0.0, 1.0]
+        """
+        if not 0.0 <= frame_time <= 1.0:
+            raise ValueError(
+                f"frame_time must be between 0.0 and 1.0, got {frame_time}"
+            )
+
+        # Raw (un-eased) time is what the pause overlays go by: their own time
+        # advances while the scene is held.
+        raw_t = 1.0 - frame_time if self.reverse else frame_time
+        easing, pause_windows = self._resolve_pause_easing()
+        time = easing(raw_t) if easing is not None else raw_t
+
+        ww = width if width is not None else render_scale * self.width
+        hh = height if height is not None else render_scale * self.height
+
+        # A camera on a top-left scene with an animated offset centers the
+        # offset point in the viewport.
+        needs_centering = (
+            self.origin != Origin.CENTER and self._camera_offset_func is not None
+        )
+        viewport = (ww / render_scale, hh / render_scale) if needs_centering else ()
+
+        return SceneFrame(
+            width=ww,
+            height=hh,
+            background=background_of(
+                self.background, self.background_opacity, self.origin, ww, hh
+            ),
+            time=time,
+            camera=camera_mod.camera_transform(
+                self._get_camera_state_at_time(time), *viewport
+            ),
+            drawn=drawn_at(self.elements, time, state_at),
+            overlays=self._overlays_at(raw_t, pause_windows),
+        )
+
+    def _overlays_at(
+        self, raw_t: float, windows: list[tuple[float, float]]
+    ) -> list[OverlayFrame]:
+        """The overlays whose pause window holds `raw_t`, faded in and out."""
+        shown = []
+        for descriptor, window in zip(self._pauses, windows):
+            start, end = window
+            if descriptor.overlay is None or not start <= raw_t <= end:
+                continue
+            opacity = pause_opacity(raw_t, window, descriptor.fade)
+            if opacity > 0.0:
+                shown.append(
+                    OverlayFrame(descriptor.overlay, local_pause_t(raw_t, window), opacity)
+                )
+        return shown
+
     def _render_pause_overlay(
         self,
-        overlay: PauseOverlay,
-        local_t: float,
-        opacity: float,
+        shown: OverlayFrame,
         drawing: dw.Drawing,
         render_scale: float,
         session: RenderSession,
     ) -> dw.Group | None:
-        """Render a pause overlay into a Group with the given opacity.
+        """Render a pause overlay into a Group with its opacity.
 
-        Sub-scenes are rendered at `frame_time = local_t` and their elements
-        are wrapped in an opacity Group. Elements are queried at `local_t` and
+        Sub-scenes are rendered at the overlay's own time and their elements
+        are wrapped in an opacity Group. Elements are queried at that time and
         rendered at the output scale, as the main element pass is. The returned
         Group is the caller's responsibility to append to the parent drawing.
         """
+        overlay, local_t, opacity = shown.overlay, shown.time, shown.opacity
         if isinstance(overlay, BaseVScene):
             child_drawing = overlay.to_drawing(
                 frame_time=local_t, render_scale=render_scale, session=session

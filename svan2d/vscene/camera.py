@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Callable
 
 from svan2d.core.point2d import Point2D
+from svan2d.core.transform import Rotate, Scale, Transform, Translate
 from svan2d.vscene.camera_state import CameraState
 
 if TYPE_CHECKING:
@@ -206,15 +207,14 @@ def apply_camera_functions(
     )
 
 
-def build_camera_transform(
+def camera_transform(
     state: CameraState,
-    render_scale: float,
     viewport_width: float = 0.0,
     viewport_height: float = 0.0,
-) -> str:
-    """Build SVG transform string from camera state with pivot support.
+) -> Transform:
+    """What the camera does to the scene, in scene units.
 
-    viewport_width / viewport_height must be supplied (in rendered pixels) when
+    viewport_width / viewport_height must be supplied (in scene units) when
     the scene uses a non-center origin so the camera centers on the offset point
     rather than placing it at the viewport's top-left corner.
     """
@@ -224,32 +224,23 @@ def build_camera_transform(
         and state.rotation is not None
     )
 
-    parts = []
-    total_scale = state.scale * render_scale
-
-    has_pivot = state.pivot.x != 0 or state.pivot.y != 0
-    has_transform = total_scale != 1.0 or state.rotation != 0
-
-    # Pivot: translate to pivot point (negate Y: user Cartesian → SVG Y-down)
-    if has_pivot and has_transform:
-        parts.append(f"translate({state.pivot.x},{-state.pivot.y})")
-
-    if total_scale != 1.0:
-        parts.append(f"scale({total_scale})")
-
+    # Scene coordinates have y up and turn counterclockwise, the steps don't
+    steps: list = []
+    if state.scale != 1.0:
+        steps.append(Scale(state.scale, state.scale))
     if state.rotation != 0:
-        parts.append(f"rotate({-state.rotation})")  # Negate: user CCW → SVG CW
+        steps.append(Rotate(-state.rotation))
 
-    if has_pivot and has_transform:
-        parts.append(f"translate({-state.pivot.x},{state.pivot.y})")
+    pivot = state.pivot
+    if steps and (pivot.x != 0 or pivot.y != 0):
+        steps = [Translate(pivot.x, -pivot.y), *steps, Translate(-pivot.x, pivot.y)]
 
-    # Camera position LAST (world space - applied first in SVG right-to-left order)
+    # The camera's position is innermost: it is in world space
     if state.x != 0 or state.y != 0:
-        parts.append(f"translate({-state.x},{state.y})")  # Negate Y: user Cartesian → SVG Y-down
+        steps.append(Translate(-state.x, state.y))
 
-    # Non-center origins: shift the target from SVG (0,0) to the viewport center.
-    # Prepend so it is the outermost transform (applied last in SVG right-to-left order).
+    # Non-center origins: from the origin to the viewport's center, outermost
     if viewport_width or viewport_height:
-        parts.insert(0, f"translate({viewport_width / 2},{viewport_height / 2})")
+        steps.insert(0, Translate(viewport_width / 2, viewport_height / 2))
 
-    return " ".join(parts)
+    return tuple(steps)

@@ -7,8 +7,22 @@ from typing import TYPE_CHECKING, Any, Callable, Sequence, cast
 
 import drawsvg as dw
 
+from svan2d.core.transform import (
+    Rotate,
+    Scale,
+    SkewX,
+    SkewY,
+    Transform,
+    Translate,
+    svg_transform,
+)
 from svan2d.primitive.state.base import State
-from svan2d.velement.base_velement import BaseVElement, require_element
+from svan2d.velement.base_velement import (
+    BaseVElement,
+    Drawn,
+    drawn_at,
+    require_element,
+)
 from svan2d.velement.builder import BuilderState, KeystateBuilder, KeystateTuple
 from svan2d.velement.timeline import Timeline
 
@@ -26,6 +40,39 @@ class VElementGroupState(State):
     scale_y: float = 1.0
     skew_x: float = 0
     skew_y: float = 0
+
+
+@dataclass(frozen=True)
+class GroupFrame:
+    """What a group shows at one time, worked out once for SVG and Skia."""
+
+    state: VElementGroupState  # With the clips and mask attached to the group
+    transform: Transform
+    time: float  # The group's own, which its children are at
+    drawn: list[Drawn]
+
+
+def group_transform(state: VElementGroupState) -> Transform:
+    """What a group's state does to its children."""
+    assert state.pos is not None and state.scale is not None and state.rotation is not None
+    steps: list = []
+    if state.rotation != 0:
+        steps.append(Rotate(-state.rotation))
+    if state.scale != 1.0 or state.scale_x != 1.0 or state.scale_y != 1.0:
+        steps.append(Scale(state.scale_x * state.scale, state.scale_y * state.scale))
+    if state.skew_x != 0:
+        steps.append(SkewX(-state.skew_x))
+    if state.skew_y != 0:
+        steps.append(SkewY(-state.skew_y))
+
+    has_origin = state.transform_origin_x != 0 or state.transform_origin_y != 0
+    around_origin = has_origin and bool(steps)
+    if state.pos.x != 0 or state.pos.y != 0:
+        steps.insert(0, Translate(state.pos.x, -state.pos.y))
+    if around_origin:
+        x, y = state.transform_origin_x, state.transform_origin_y
+        steps = [Translate(x, y), *steps, Translate(-x, -y)]
+    return tuple(steps)
 
 
 class VElementGroup(BaseVElement, KeystateBuilder):
@@ -235,11 +282,9 @@ class VElementGroup(BaseVElement, KeystateBuilder):
         and gradients are emitted as <defs> on that specific drawing and referenced
         by ID, so a child rendered without it silently loses them.
         """
-        # Apply clip/mask if present
-        if self.clip_elements or self.mask_element:
-            state = self._apply_velement_clips(state, t)
-
-        transform_string = self._build_transform_string(state)
+        frame = self._frame_in(state, t)
+        state = frame.state
+        transform_string = svg_transform(frame.transform)
 
         kwargs = {}
         if transform_string:
@@ -261,19 +306,8 @@ class VElementGroup(BaseVElement, KeystateBuilder):
         )
         content = dw.Group() if has_clip_or_mask else group
 
-        # Sort children by z_index (stable sort preserves insertion order for equal z_index)
-        def get_z_index(element: BaseVElement) -> float:
-            child_state = element.get_frame(t)
-            return child_state.z_index if child_state is not None else 0.0
-
-        sorted_children = sorted(self.elements, key=get_z_index)
-
-        for child in sorted_children:
-            # Static children render at t=0.0 — the same thing child.render()
-            # does, but render() has no way to take the drawing.
-            child_element = child.render_at_frame_time(
-                t if child.is_animatable() else 0.0, drawing
-            )
+        for child, child_state in frame.drawn:
+            child_element = child.render_state(child_state, drawing, t=frame.time)
 
             if child_element is not None:
                 content.append(child_element)
@@ -290,6 +324,12 @@ class VElementGroup(BaseVElement, KeystateBuilder):
     # =========================================================================
     # Internal helpers
     # =========================================================================
+
+    def _frame_in(self, state: VElementGroupState, t: float) -> GroupFrame:
+        """What the group shows in `state`, at its own time `t`."""
+        if self.clip_elements or self.mask_element:
+            state = self._apply_velement_clips(state, t)
+        return GroupFrame(state, group_transform(state), t, drawn_at(self.elements, t))
 
     def _local_time(self, t: float) -> float:
         """The time this group is evaluated at when its scene or group is at `t`."""
@@ -314,51 +354,3 @@ class VElementGroup(BaseVElement, KeystateBuilder):
             mask_state=mask_state_at_t if mask_state_at_t is not None else state.mask_state,
             clip_states=clip_states_at_t if clip_states_at_t is not None else state.clip_states,
         )
-
-    def _build_transform_string(self, state: VElementGroupState) -> str:
-        """Build SVG transform string from state with advanced transform support."""
-        transform_parts = []
-
-        has_transform_origin = (
-            state.transform_origin_x != 0 or state.transform_origin_y != 0
-        )
-        has_rotation = state.rotation != 0
-        has_non_uniform_scale = (
-            state.scale_x != 1.0 or state.scale_y != 1.0
-        ) or state.scale != 1.0
-        has_skew = state.skew_x != 0 or state.skew_y != 0
-
-        if has_transform_origin and (has_rotation or has_non_uniform_scale or has_skew):
-            transform_parts.append(
-                f"translate({state.transform_origin_x}, {state.transform_origin_y})"
-            )
-
-        if state.pos and (state.pos.x != 0 or state.pos.y != 0):  # type: ignore
-            transform_parts.append(f"translate({state.pos.x}, {-state.pos.y})")
-
-        if state.rotation != 0:
-
-            transform_parts.append(f"rotate({-state.rotation})") # type: ignore #t
-
-        if state.scale != 1.0 and (state.scale_x == 1.0 and state.scale_y == 1.0):
-            transform_parts.append(f"scale({state.scale})")
-        elif state.scale_x != 1.0 or state.scale_y != 1.0:
-            assert state.scale is not None
-            final_scale_x = state.scale_x * state.scale
-            final_scale_y = state.scale_y * state.scale
-            transform_parts.append(f"scale({final_scale_x}, {final_scale_y})")
-        elif state.scale != 1.0:
-            transform_parts.append(f"scale({state.scale})")
-
-        if state.skew_x != 0:
-            transform_parts.append(f"skewX({-state.skew_x})")
-
-        if state.skew_y != 0:
-            transform_parts.append(f"skewY({-state.skew_y})")
-
-        if has_transform_origin and (has_rotation or has_non_uniform_scale or has_skew):
-            transform_parts.append(
-                f"translate({-state.transform_origin_x}, {-state.transform_origin_y})"
-            )
-
-        return " ".join(transform_parts)

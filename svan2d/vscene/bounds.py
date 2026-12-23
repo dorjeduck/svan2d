@@ -5,12 +5,14 @@ Computes the union bounding box of all elements in a scene at a given time.
 
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING
 
 from svan2d.primitive.state.bounds import state_bounds
 
 if TYPE_CHECKING:
     from svan2d.primitive.state.base import State
+    from svan2d.velement.velement_group import VElementGroupState
     from svan2d.vscene.vscene import VScene
 
 
@@ -58,6 +60,30 @@ def _is_visible(state: State) -> bool:
     return True
 
 
+def _group_bounds(
+    bounds: tuple[float, float, float, float], state: VElementGroupState
+) -> tuple[float, float, float, float]:
+    """The bounds after the group's transform, which VElementGroup draws with
+    (_build_transform_string), in the scene's Y-up coordinates."""
+    min_x, min_y, max_x, max_y = bounds
+    origin_x, origin_y = state.transform_origin_x, -state.transform_origin_y
+    skew_x = math.tan(math.radians(state.skew_x))
+    skew_y = math.tan(math.radians(state.skew_y))
+    cos_r = math.cos(math.radians(state.rotation))
+    sin_r = math.sin(math.radians(state.rotation))
+
+    xs, ys = [], []
+    for x, y in ((min_x, min_y), (max_x, min_y), (max_x, max_y), (min_x, max_y)):
+        x, y = x - origin_x, y - origin_y
+        y += x * skew_y
+        x += y * skew_x
+        x, y = x * state.scale * state.scale_x, y * state.scale * state.scale_y
+        x, y = x * cos_r - y * sin_r, x * sin_r + y * cos_r
+        xs.append(x + state.pos.x + origin_x)
+        ys.append(y + state.pos.y + origin_y)
+    return (min(xs), min(ys), max(xs), max(ys))
+
+
 def _collect_bounds(
     elements: list,
     t: float,
@@ -71,7 +97,13 @@ def _collect_bounds(
         if exclude and id(element) in exclude:
             continue
         if isinstance(element, VElementGroup):
-            _collect_bounds(element.elements, t, out, exclude)
+            group_state = element.get_frame(t)
+            if group_state is None or group_state.opacity == 0:
+                continue
+            children: list[tuple[float, float, float, float]] = []
+            # The children run on the group's own time, kept by get_frame
+            _collect_bounds(element.elements, element._last_frame_time, children, exclude)
+            out.extend(_group_bounds(b, group_state) for b in children)
         else:
             frame_state = element.get_frame(t)
             if frame_state is None:

@@ -43,6 +43,7 @@ class VSceneExporter:
     DEFAULT_FRAMERATE = 30
     DEFAULT_CODEC = "libx264"
     SUPPORTED_FORMATS = {"svg", "png", "pdf", "png_thumb", "webp", "jpg"}
+    SUPPORTED_FRAME_FORMATS = {"svg", "png", "pdf"}
     SUPPORTED_VIDEO_CODECS = {"libx264", "libx265", "vp9"}
 
     @staticmethod
@@ -289,6 +290,28 @@ class VSceneExporter:
         base_method = getattr(SVGConverter, "render_svg_to_png", None)
         return method is not None and method is not base_method
 
+    def _step_frames(
+        self,
+        total_frames: int,
+        progress_callback: Callable[[int, int], None] | None,
+        time_range: tuple[float, float],
+    ) -> Generator[tuple[int, float], None, None]:
+        """Step through the frames of a slice of the timeline.
+
+        Handles pool reset, time calculation, and progress tracking.
+
+        Yields:
+            (frame_num, frame_time) for each frame.
+        """
+        frames = self._frames_in_range(total_frames, time_range)
+        for output_num, frame_num in enumerate(frames):
+            reset_point_pool()
+            if progress_callback:
+                progress_callback(output_num, len(frames))
+            else:
+                self._log_progress(output_num, len(frames))
+            yield output_num, self._calculate_frame_time(frame_num, total_frames)
+
     def _generate_svg_frames(
         self,
         total_frames: int,
@@ -301,21 +324,12 @@ class VSceneExporter:
     ) -> Generator[tuple[int, float, str], None, None]:
         """Generate SVG content for each frame.
 
-        Handles pool reset, time calculation, and progress tracking.
-
         Yields:
             (frame_num, frame_time, svg_content) for each frame.
         """
-        frames = self._frames_in_range(total_frames, time_range)
-        for output_num, frame_num in enumerate(frames):
-            reset_point_pool()
-            t = self._calculate_frame_time(frame_num, total_frames)
-
-            if progress_callback:
-                progress_callback(output_num, len(frames))
-            else:
-                self._log_progress(output_num, len(frames))
-
+        for output_num, t in self._step_frames(
+            total_frames, progress_callback, time_range
+        ):
             kwargs: dict = {"frame_time": t, "log": False}
             if render_scale is not None:
                 kwargs["render_scale"] = render_scale
@@ -326,6 +340,20 @@ class VSceneExporter:
 
             svg_content = self.scene.to_svg(**kwargs)
             yield output_num, t, svg_content
+
+    def _convert_frame(
+        self, frame_num: int, t: float, output_file: Path, format: str, **size: int | None
+    ) -> None:
+        """Convert one frame of a sequence, or stop: a missing frame would
+        leave a gap in the sequence, or end the video there."""
+        result = self.converter.convert(
+            self.scene, str(output_file), frame_time=t, formats=[format], **size
+        )
+        if not result.get("success", True):
+            raise RuntimeError(
+                f"Frame {frame_num} (t={t:.4f}) could not be converted: "
+                f"{result.get('error') or 'conversion failed'}"
+            )
 
     # ========================================================================
     # STATIC EXPORTS
@@ -615,7 +643,6 @@ class VSceneExporter:
                 format="png",
                 png_width_px=png_width_px,
                 png_height_px=png_height_px,
-                cleanup_svg_after_png_conversion=True,
                 progress_callback=progress_callback,
                 time_range=time_range,
             ):
@@ -881,7 +908,8 @@ class VSceneExporter:
             format: Format for frames ("svg", "png", or "pdf")
             png_width_px: Width for PNG frames
             png_height_px: Height for PNG frames
-            cleanup_svg_after_png_conversion: If format is PNG, whether to delete intermediate SVG files
+            cleanup_svg_after_png_conversion: If format is PNG, False writes each frame's SVG beside it
+                (not with parallel workers)
             progress_callback: Optional callback(frame_num, total_frames) for progress tracking
             parallel_workers: Number of parallel workers for PNG conversion (0=sequential, requires render_svg_to_png support)
             time_range: Slice of the 0..1 timeline to render. Only the frames
@@ -895,9 +923,9 @@ class VSceneExporter:
         self._validate_time_range(time_range)
         if total_frames < 1:
             raise ValueError(f"total_frames must be >= 1, got {total_frames}")
-        if format not in self.SUPPORTED_FORMATS:
+        if format not in self.SUPPORTED_FRAME_FORMATS:
             raise ValueError(
-                f"format must be one of {self.SUPPORTED_FORMATS}, got '{format}'"
+                f"format must be one of {self.SUPPORTED_FRAME_FORMATS}, got '{format}'"
             )
         if "{" not in filename_pattern:
             raise ValueError(
@@ -931,53 +959,33 @@ class VSceneExporter:
 
         logger.info(f"Generating {total_frames} frames in {format} format...")
 
-        # Track intermediate files for cleanup
-        svg_files: list[Path] = []
+        write_svg = format == "svg" or (
+            format == "png" and not cleanup_svg_after_png_conversion
+        )
 
-        for frame_num, t, svg_content in self._generate_svg_frames(
-            total_frames, progress_callback, time_range=time_range
+        for frame_num, t in self._step_frames(
+            total_frames, progress_callback, time_range
         ):
             filename = filename_pattern.format(frame_num)
 
-            if format == "svg":
-                output_file = frames_dir / f"{filename}.svg"
-                output_file.write_text(svg_content, encoding="utf-8")
+            if write_svg:
+                (frames_dir / f"{filename}.svg").write_text(
+                    self.scene.to_svg(frame_time=t, log=False), encoding="utf-8"
+                )
 
-            elif format == "png":
-                if cleanup_svg_after_png_conversion:
-                    svg_file = frames_dir / f"{filename}.svg"
-                    svg_file.write_text(svg_content, encoding="utf-8")
-                    svg_files.append(svg_file)
-
-                png_file = frames_dir / f"{filename}.png"
-                self.converter.convert(
-                    self.scene,
-                    str(png_file),
-                    frame_time=t,
-                    formats=["png"],
+            if format == "png":
+                self._convert_frame(
+                    frame_num,
+                    t,
+                    frames_dir / f"{filename}.png",
+                    "png",
                     png_width_px=png_width_px,
                     png_height_px=png_height_px,
                 )
-
             elif format == "pdf":
-                output_file = frames_dir / f"{filename}.pdf"
-                self.converter.convert(
-                    self.scene,
-                    str(output_file),
-                    frame_time=t,
-                    formats=["pdf"],
-                )
+                self._convert_frame(frame_num, t, frames_dir / f"{filename}.pdf", "pdf")
 
             yield frame_num, t
-
-        # Cleanup intermediate SVG files if requested
-        if format == "png" and cleanup_svg_after_png_conversion and svg_files:
-            logger.debug(f"Cleaning up {len(svg_files)} intermediate SVG files...")
-            for svg_file in svg_files:
-                try:
-                    svg_file.unlink()
-                except OSError as e:
-                    logger.warning(f"Failed to delete {svg_file}: {e}")
 
         logger.info(
             f"Frame generation complete: {total_frames} frames in "
@@ -1061,6 +1069,7 @@ class VSceneExporter:
             return frame_num, t, success
 
         completed = {}
+        failed = []
         frames_done = 0
 
         with ThreadPoolExecutor(max_workers=parallel_workers) as executor:
@@ -1073,7 +1082,7 @@ class VSceneExporter:
                 completed[frame_num] = (frame_num, t)
 
                 if not success:
-                    logger.warning(f"Frame {frame_num} conversion failed")
+                    failed.append(frame_num)
 
                 frames_done += 1
                 if progress_callback:
@@ -1095,6 +1104,11 @@ class VSceneExporter:
             svg_temp_dir.rmdir()
         except OSError:
             pass
+
+        if failed:
+            raise RuntimeError(
+                f"Frame {', '.join(map(str, sorted(failed)))} could not be converted"
+            )
 
         # Yield results in frame order
         for frame_num in range(total_frames):
@@ -1190,7 +1204,6 @@ class VSceneExporter:
                 format="png",
                 png_width_px=png_width_px,
                 png_height_px=png_height_px,
-                cleanup_svg_after_png_conversion=False,  # Keep frames for ffmpeg
                 progress_callback=progress_callback,
                 parallel_workers=parallel_workers,
                 time_range=time_range,

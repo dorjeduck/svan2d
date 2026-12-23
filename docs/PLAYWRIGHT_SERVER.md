@@ -41,7 +41,6 @@ host = "localhost"
 port = 4000
 max_pages = 4        # Browser pages for parallel rendering
 auto_start = false   # Auto-start when needed
-log_level = "INFO"
 ```
 
 ## Parallel Rendering

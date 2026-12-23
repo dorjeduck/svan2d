@@ -15,10 +15,8 @@ background_opacity = 1.0
 origin_mode = "center"
 
 [state]
-# Common attributes for all states (x, y, scale, opacity, rotation)
+# Common attributes for all states
 # These are inherited by all state subclasses
-x = 0.0
-y = 0.0
 scale = 1.0
 opacity = 1.0
 rotation = 0.0
@@ -26,20 +24,10 @@ skew_x = 0.0
 skew_y = 0.0
 
 [state.visual]
-# Visual attributes for vertex-based shapes
-# Inherited by: CircleState, EllipseState, StarState, PolygonState, SquareState,
-#               RingState, ArrowState, CrossState, LineState, ArcState, etc.
-fill_color = "none"  # Color.NONE - no fill
-fill_opacity = 1.0
-stroke_color = "none"  # Color.NONE - no stroke
-stroke_opacity = 1.0
-stroke_width = 1.0
-
 # Vertex resolution for morphing
+# Used by: CircleState, EllipseState, StarState, PolygonState, SquareState,
+#          RingState, ArrowState, CrossState, LineState, ArcState, etc.
 num_vertices = 256
-
-# Whether shapes are closed by default
-closed = true
 
 [morphing]
 # Morphing/interpolation settings
@@ -75,15 +63,8 @@ vertex_alignment_norm = "linf"
 
 [morphing.clustering]
 # Clustering-specific settings (only used when vertex_loop_mapper = "clustering")
-balance_clusters = true      # Balance cluster sizes to avoid extreme imbalances (e.g., 4-1 splits)
 max_iterations = 50          # Maximum k-means iterations
 random_seed = 42             # Random seed for reproducible clustering
-
-[export]
-# Export defaults
-default_framerate = 30
-default_converter = "playwright"
-png_width_px = 1920
 
 [playwright_server]
 # Playwright HTTP render server settings
@@ -93,7 +74,6 @@ host = "localhost"       # Server host
 port = 4000             # Server port
 max_pages = 4           # Max browser pages in pool (for parallel rendering)
 auto_start = false      # Automatically start server if not running (default: false)
-log_level = "INFO"      # Server log level: "DEBUG", "INFO", "WARNING", "ERROR"
 
 [resvg_server]
 # Resvg HTTP render server settings
@@ -102,7 +82,6 @@ log_level = "INFO"      # Server log level: "DEBUG", "INFO", "WARNING", "ERROR"
 host = "localhost"       # Server host
 port = 4100             # Server port (different from playwright_server)
 auto_start = false      # Automatically start server if not running (default: false)
-log_level = "INFO"      # Server log level: "DEBUG", "INFO", "WARNING", "ERROR"
 
 [logging]
 # Default logging level: "DEBUG", "INFO", "WARNING", "ERROR"

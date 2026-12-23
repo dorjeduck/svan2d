@@ -1,10 +1,12 @@
 """Unit tests for configuration loading and management"""
 
+import re
 import tomllib
 from pathlib import Path
 
 import pytest
 
+import svan2d
 from svan2d.config.config import Svan2DConfig
 from svan2d.config.config_key import ConfigKey
 from svan2d.core.color import Color
@@ -84,6 +86,35 @@ width = 2560
 
         # Should still have defaults
         assert config is not None
+
+
+@pytest.mark.unit
+class TestEverySettingCounts:
+    """No setting without an effect"""
+
+    def test_every_key_is_read(self):
+        """Test that each ConfigKey is used outside the config package"""
+        package = Path(svan2d.__file__).parent
+        code = "\n".join(
+            path.read_text(encoding="utf-8")
+            for path in package.rglob("*.py")
+            if path.parent.name != "config"
+        )
+        used = set(re.findall(r"ConfigKey\.(\w+)", code))
+        assert {key.name for key in ConfigKey} == used
+
+    def test_every_default_has_a_key(self):
+        """Test that defaults.toml holds nothing that can't be asked for"""
+
+        def paths(table, prefix=""):
+            for name, value in table.items():
+                if isinstance(value, dict):
+                    yield from paths(value, f"{prefix}{name}.")
+                else:
+                    yield prefix + name
+
+        defaults = set(paths(Svan2DConfig.load_defaults().to_dict()))
+        assert defaults <= {key.value for key in ConfigKey}
 
 
 @pytest.mark.unit
@@ -174,11 +205,11 @@ class TestConfigGet:
 
     def test_get_nested_value(self):
         """Test getting nested configuration value"""
-        config_dict = {"state": {"visual": {"stroke_width": 2.0}}}
+        config_dict = {"state": {"visual": {"num_vertices": 64}}}
         config = Svan2DConfig(config_dict)
 
-        value = config.get(ConfigKey.STATE_VISUAL_STROKE_WIDTH)
-        assert value == 2.0
+        value = config.get(ConfigKey.STATE_VISUAL_NUM_VERTICES)
+        assert value == 64
 
     def test_get_missing_value_returns_default(self):
         """Test that missing value returns default"""
@@ -196,10 +227,10 @@ class TestConfigGet:
 
     def test_get_normalizes_color_strings(self):
         """Test that color values are normalized to Color objects"""
-        config_dict = {"state": {"visual": {"fill_color": "#FF0000"}}}
+        config_dict = {"scene": {"background_color": "#FF0000"}}
         config = Svan2DConfig(config_dict)
 
-        color = config.get(ConfigKey.STATE_VISUAL_FILL_COLOR)
+        color = config.get(ConfigKey.SCENE_BACKGROUND_COLOR)
         assert isinstance(color, Color)
         assert color.r == 255
         assert color.g == 0
@@ -207,10 +238,10 @@ class TestConfigGet:
 
     def test_get_normalizes_none_color(self):
         """Test that 'none' string is normalized to Color.NONE"""
-        config_dict = {"state": {"visual": {"fill_color": "none"}}}
+        config_dict = {"scene": {"background_color": "none"}}
         config = Svan2DConfig(config_dict)
 
-        color = config.get(ConfigKey.STATE_VISUAL_FILL_COLOR)
+        color = config.get(ConfigKey.SCENE_BACKGROUND_COLOR)
         assert color == Color.NONE
 
 
@@ -229,19 +260,19 @@ class TestConfigSet:
         """Test setting nested configuration value"""
         config = Svan2DConfig({})
 
-        config.set(ConfigKey.STATE_VISUAL_STROKE_WIDTH, 3.0)
-        assert config._config["state"]["visual"]["stroke_width"] == 3.0
+        config.set(ConfigKey.STATE_VISUAL_NUM_VERTICES, 64)
+        assert config._config["state"]["visual"]["num_vertices"] == 64
 
     def test_set_creates_missing_parents(self):
         """Test that setting creates missing parent dictionaries"""
         config = Svan2DConfig({})
 
-        config.set(ConfigKey.STATE_VISUAL_FILL_COLOR, "#FF0000")
+        config.set(ConfigKey.STATE_VISUAL_NUM_VERTICES, 64)
 
         # Should create nested structure
         assert "state" in config._config
         assert "visual" in config._config["state"]
-        assert config._config["state"]["visual"]["fill_color"] == "#FF0000"
+        assert config._config["state"]["visual"]["num_vertices"] == 64
 
     def test_set_overwrites_existing_value(self):
         """Test that setting overwrites existing value"""

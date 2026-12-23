@@ -8,12 +8,12 @@ class ConfigKey(str, Enum):
 
     Inherits from ``str`` for compatibility with string operations.
 
-    Sections: scene, state, state.visual, morphing, export,
+    Sections: scene, state, state.visual, morphing,
     playwright_server, logging, preview, devserver.
 
     Example:
         config.get(ConfigKey.SCENE_WIDTH)       # 800
-        config.get(ConfigKey.STATE_VISUAL_FILL_COLOR)  # Color.NONE
+        config.get(ConfigKey.SCENE_BACKGROUND_COLOR)  # Color.NONE
     """
 
     # Scene configuration
@@ -24,8 +24,6 @@ class ConfigKey(str, Enum):
     SCENE_ORIGIN_MODE = "scene.origin_mode"
 
     # State base attributes
-    STATE_X = "state.x"
-    STATE_Y = "state.y"
     STATE_SCALE = "state.scale"
     STATE_OPACITY = "state.opacity"
     STATE_ROTATION = "state.rotation"
@@ -33,40 +31,26 @@ class ConfigKey(str, Enum):
     STATE_SKEW_Y = "state.skew_y"
 
     # State visual attributes
-    STATE_VISUAL_FILL_COLOR = "state.visual.fill_color"
-    STATE_VISUAL_FILL_OPACITY = "state.visual.fill_opacity"
-    STATE_VISUAL_STROKE_COLOR = "state.visual.stroke_color"
-    STATE_VISUAL_STROKE_OPACITY = "state.visual.stroke_opacity"
-    STATE_VISUAL_STROKE_WIDTH = "state.visual.stroke_width"
     STATE_VISUAL_NUM_VERTICES = "state.visual.num_vertices"
-    STATE_VISUAL_CLOSED = "state.visual.closed"
 
     # Morphing configuration
     MORPHING_VERTEX_LOOP_MAPPER = "morphing.vertex_loop_mapper"
-    MORPHING_CLUSTERING_BALANCE_CLUSTERS = "morphing.clustering.balance_clusters"
     MORPHING_CLUSTERING_MAX_ITERATIONS = "morphing.clustering.max_iterations"
     MORPHING_CLUSTERING_RANDOM_SEED = "morphing.clustering.random_seed"
     MORPHING_VERTEX_ALIGNMENT_NORM = "morphing.vertex_alignment_norm"
     MORPHING_ANGULAR_ALIGNMENT_NORM = "morphing.angular_alignment_norm"
     MORPHING_EUCLIDEAN_ALIGNMENT_NORM = "morphing.euclidean_alignment_norm"
 
-    # Export configuration
-    EXPORT_DEFAULT_FRAMERATE = "export.default_framerate"
-    EXPORT_DEFAULT_CONVERTER = "export.default_converter"
-    EXPORT_PNG_WIDTH_PX = "export.png_width_px"
-
     # Playwright server configuration
     PLAYWRIGHT_SERVER_HOST = "playwright_server.host"
     PLAYWRIGHT_SERVER_PORT = "playwright_server.port"
     PLAYWRIGHT_SERVER_MAX_PAGES = "playwright_server.max_pages"
     PLAYWRIGHT_SERVER_AUTO_START = "playwright_server.auto_start"
-    PLAYWRIGHT_SERVER_LOG_LEVEL = "playwright_server.log_level"
 
     # Resvg server configuration
     RESVG_SERVER_HOST = "resvg_server.host"
     RESVG_SERVER_PORT = "resvg_server.port"
     RESVG_SERVER_AUTO_START = "resvg_server.auto_start"
-    RESVG_SERVER_LOG_LEVEL = "resvg_server.log_level"
 
     # Logging configuration
     LOGGING_LEVEL = "logging.level"

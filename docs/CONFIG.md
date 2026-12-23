@@ -12,7 +12,7 @@ width = 1920
 height = 1080
 
 [state.visual]
-fill_color = "#FDBE02"
+num_vertices = 256
 
 [logging]
 level = "DEBUG"
@@ -41,8 +41,6 @@ origin_mode = "center"  # or "top-left"
 
 ```toml
 [state]
-x = 0.0
-y = 0.0
 scale = 1.0
 opacity = 1.0
 rotation = 0.0
@@ -52,10 +50,7 @@ rotation = 0.0
 
 ```toml
 [state.visual]
-fill_color = "none"
-stroke_color = "none"
-stroke_width = 1.0
-num_vertices = 128
+num_vertices = 256
 ```
 
 ### `[morphing]`
@@ -65,7 +60,6 @@ num_vertices = 128
 vertex_loop_mapper = "clustering"  # clustering, hungarian, greedy, discrete, simple
 
 [morphing.clustering]
-balance_clusters = true
 max_iterations = 50
 random_seed = 42
 ```

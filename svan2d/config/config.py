@@ -154,7 +154,7 @@ class Svan2DConfig:
         Examples:
             config.get(ConfigKey.SCENE_WIDTH)
             800
-            config.get(ConfigKey.STATE_VISUAL_FILL_COLOR)
+            config.get(ConfigKey.SCENE_BACKGROUND_COLOR)
             Color.NONE
         """
         if not isinstance(key, ConfigKey):

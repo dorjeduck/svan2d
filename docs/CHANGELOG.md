@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Skia draws linear and radial gradients, and follows a group's `transform_origin`, `scale_x` and `scale_y`
 - `default_transition` takes `exact_rotation` and `covers_boundaries`
 - Builder calls also work after an element has been rendered
+- `py.typed`: type checkers use svan2d's own annotations
 
 ### Changed
 - Updated documentation to reflect current builder API

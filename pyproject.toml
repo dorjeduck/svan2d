@@ -67,6 +67,7 @@ build-backend = "setuptools.build_meta"
 include = ["svan2d*"]
 
 [tool.setuptools.package-data]
+"svan2d" = ["py.typed"]
 "svan2d.config" = ["defaults.toml"]
 "svan2d.skia" = ["emoji-data.txt"]
 "svan2d.server.dev" = ["templates/*.html"]

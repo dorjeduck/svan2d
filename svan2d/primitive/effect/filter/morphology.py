@@ -61,11 +61,8 @@ class MorphologyFilter(Filter):
             kwargs["in_"] = self.in_
         return dw.FilterItem("feMorphology", **kwargs)
 
-    def interpolate(self, other: Filter, t: float):
+    def blend(self, other: MorphologyFilter, t: float) -> MorphologyFilter:
         """Interpolate between two MorphologyFilter instances"""
-        if not isinstance(other, MorphologyFilter):
-            return self if t < 0.5 else other
-
         operator = self.operator if t < 0.5 else other.operator
         in_ = self.in_ if t < 0.5 else other.in_
 

@@ -25,14 +25,14 @@ class Level(Interpolatable):
 
     value: float
 
-    def interpolate(self, other, t):
+    def blend(self, other, t):
         return Level(self.value + (other.value - self.value) * t)
 
 
 class Decibel(float, Interpolatable):
     """A number with a blend of its own."""
 
-    def interpolate(self, other, t):
+    def blend(self, other, t):
         return Decibel(max(self, other))
 
 
@@ -129,8 +129,25 @@ class TestOwnValueType:
         class Silent(Interpolatable):
             pass
 
-        with pytest.raises(TypeError, match="interpolate"):
+        with pytest.raises(TypeError, match="blend"):
             Silent()
+
+    @pytest.mark.parametrize("other", [Color("#FF0000"), Em(0.2), GRADIENT, BLUR])
+    def test_is_never_asked_to_blend_with_another_kind(self, other):
+        level = Level(1)
+        assert level.interpolate(other, 0.49) is level
+        assert level.interpolate(other, 0.5) is other
+        assert other.interpolate(level, 0.49) is other
+        assert other.interpolate(level, 0.5) is level
+
+    def test_kinds_of_one_family_are_different_kinds(self):
+        class Louder(Level):
+            pass
+
+        quiet, loud = Level(1), Louder(3)
+        assert loud.interpolate(quiet, 0.49) is loud
+        assert loud.interpolate(quiet, 0.5) is quiet
+        assert quiet.interpolate(loud, 0.5) == Level(2), "a Louder is a Level too"
 
 
 class TestBuiltInValues:

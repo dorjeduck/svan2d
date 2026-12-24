@@ -97,12 +97,8 @@ class CheckerboardPattern(Pattern):
 
         return pattern
 
-    def interpolate(self, other: Pattern, t: float):
+    def blend(self, other: CheckerboardPattern, t: float) -> CheckerboardPattern:
         """Interpolate between two CheckerboardPattern instances"""
-        if not isinstance(other, CheckerboardPattern):
-            # Step interpolation for different pattern types
-            return self if t < 0.5 else other
-
         # Interpolate numeric values
         square_size = self.square_size + (other.square_size - self.square_size) * t
 

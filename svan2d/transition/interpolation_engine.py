@@ -388,7 +388,7 @@ class InterpolationEngine:
         if isinstance(start_value, Interpolatable) and isinstance(
             end_value, Interpolatable
         ):
-            return start_value.interpolate(end_value, scalar_t)  # type: ignore[union-attr]
+            return start_value.interpolate(end_value, scalar_t)
 
         # Numbers, angles the short way round; Python counts booleans as numbers
         if (

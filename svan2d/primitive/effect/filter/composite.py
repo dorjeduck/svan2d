@@ -36,11 +36,8 @@ class CompositeFilter(Filter):
         """
         return self.filters[0].to_drawsvg()
 
-    def interpolate(self, other: Filter, t: float):
+    def blend(self, other: CompositeFilter, t: float) -> CompositeFilter:
         """Interpolate between two CompositeFilter instances"""
-        if not isinstance(other, CompositeFilter):
-            return self if t < 0.5 else other
-
         # If both have same number of filters, interpolate pairwise
         if len(self.filters) == len(other.filters):
             interpolated_filters = tuple(

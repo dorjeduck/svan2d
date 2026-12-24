@@ -43,11 +43,8 @@ class FloodFilter(Filter):
             flood_opacity=self.flood_opacity,
         )
 
-    def interpolate(self, other: Filter, t: float):
+    def blend(self, other: FloodFilter, t: float) -> FloodFilter:
         """Interpolate between two FloodFilter instances"""
-        if not isinstance(other, FloodFilter):
-            return self if t < 0.5 else other
-
         flood_color = self.flood_color.interpolate(other.flood_color, t)
         flood_opacity = (
             self.flood_opacity + (other.flood_opacity - self.flood_opacity) * t

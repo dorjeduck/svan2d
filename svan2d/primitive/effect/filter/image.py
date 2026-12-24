@@ -31,10 +31,7 @@ class ImageFilter(Filter):
             "feImage", href=self.href, preserveAspectRatio=self.preserve_aspect_ratio
         )
 
-    def interpolate(self, other: Filter, t: float):
+    def blend(self, other: ImageFilter, t: float) -> ImageFilter:
         """Interpolate between two ImageFilter instances"""
-        if not isinstance(other, ImageFilter):
-            return self if t < 0.5 else other
-
         # Step interpolation
         return self if t < 0.5 else other

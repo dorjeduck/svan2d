@@ -52,10 +52,10 @@ class LinearGradient(Gradient):
             grad.add_stop(stop.offset, stop.color.to_hex(), stop.opacity)
         return grad
 
-    def interpolate(self, other: Gradient, t: float) -> Gradient:
+    def blend(self, other: LinearGradient, t: float) -> LinearGradient:
         """Interpolate between two LinearGradient instances"""
-        if not isinstance(other, LinearGradient) or len(self.stops) != len(other.stops):
-            # Step interpolation for different gradient types or mismatched stop counts
+        if len(self.stops) != len(other.stops):
+            # Stops that don't pair up have nothing in between
             return self if t < 0.5 else other
 
         # Interpolate position values

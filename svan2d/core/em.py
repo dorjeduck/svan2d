@@ -30,11 +30,9 @@ class Em(Interpolatable):
         """This length in pixels at `font_size`."""
         return self.value * font_size
 
-    def interpolate(self, other: Em, t: float) -> Em:
+    def blend(self, other: Em, t: float) -> Em:
         """The length in em `t` of the way to `other`, so it keeps following the
         font size."""
-        if not isinstance(other, Em):
-            return self if t < 0.5 else other
         return Em(self.value + (other.value - self.value) * t)
 
 

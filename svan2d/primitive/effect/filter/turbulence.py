@@ -81,11 +81,8 @@ class TurbulenceFilter(Filter):
             stitchTiles=self.stitch_tiles,
         )
 
-    def interpolate(self, other: Filter, t: float):
+    def blend(self, other: TurbulenceFilter, t: float) -> TurbulenceFilter:
         """Interpolate between two TurbulenceFilter instances"""
-        if not isinstance(other, TurbulenceFilter):
-            return self if t < 0.5 else other
-
         type_ = self.type_ if t < 0.5 else other.type_
         stitch_tiles = self.stitch_tiles if t < 0.5 else other.stitch_tiles
 

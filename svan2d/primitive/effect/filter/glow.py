@@ -95,11 +95,8 @@ class GlowFilter(Filter):
         of the base Filter API doesn't break."""
         return self.to_drawsvg_items()[0]
 
-    def interpolate(self, other: Filter, t: float):
+    def blend(self, other: GlowFilter, t: float) -> GlowFilter:
         """Interpolate between two GlowFilter instances."""
-        if not isinstance(other, GlowFilter):
-            return self if t < 0.5 else other
-
         from svan2d.core.color import Color
 
         std_deviation = (

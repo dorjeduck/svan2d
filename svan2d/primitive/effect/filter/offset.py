@@ -35,11 +35,8 @@ class OffsetFilter(Filter):
             kwargs["in_"] = self.in_
         return dw.FilterItem("feOffset", **kwargs)
 
-    def interpolate(self, other: Filter, t: float):
+    def blend(self, other: OffsetFilter, t: float) -> OffsetFilter:
         """Interpolate between two OffsetFilter instances"""
-        if not isinstance(other, OffsetFilter):
-            return self if t < 0.5 else other
-
         dx = self.dx + (other.dx - self.dx) * t
         dy = self.dy + (other.dy - self.dy) * t
         in_ = self.in_ if t < 0.5 else other.in_

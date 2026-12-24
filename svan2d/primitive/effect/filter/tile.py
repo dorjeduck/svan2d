@@ -26,10 +26,7 @@ class TileFilter(Filter):
         """Convert to drawsvg FilterItem object"""
         return dw.FilterItem("feTile", in_=self.in_)
 
-    def interpolate(self, other: Filter, t: float):
+    def blend(self, other: TileFilter, t: float) -> TileFilter:
         """Interpolate between two TileFilter instances"""
-        if not isinstance(other, TileFilter):
-            return self if t < 0.5 else other
-
         in_ = self.in_ if t < 0.5 else other.in_
         return TileFilter(in_=in_)

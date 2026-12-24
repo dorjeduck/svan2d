@@ -74,11 +74,8 @@ class CompositeFilterPrimitive(Filter):
 
         return dw.FilterItem("feComposite", **kwargs)
 
-    def interpolate(self, other: Filter, t: float):
+    def blend(self, other: CompositeFilterPrimitive, t: float) -> CompositeFilterPrimitive:
         """Interpolate between two CompositeFilterPrimitive instances"""
-        if not isinstance(other, CompositeFilterPrimitive):
-            return self if t < 0.5 else other
-
         operator = self.operator if t < 0.5 else other.operator
         in_ = self.in_ if t < 0.5 else other.in_
         in2 = self.in2 if t < 0.5 else other.in2

@@ -206,7 +206,7 @@ def test_check_scene_reports_a_gradient_it_does_not_know():
         def to_drawsvg(self):
             raise NotImplementedError
 
-        def interpolate(self, other, t):
+        def blend(self, other, t):
             return self
 
     scene = VScene(width=SIZE, height=SIZE)

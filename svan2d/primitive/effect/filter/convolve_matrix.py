@@ -92,10 +92,7 @@ class ConvolveMatrixFilter(Filter):
 
         return dw.FilterItem("feConvolveMatrix", **kwargs)
 
-    def interpolate(self, other: Filter, t: float):
+    def blend(self, other: ConvolveMatrixFilter, t: float) -> ConvolveMatrixFilter:
         """Interpolate between two ConvolveMatrixFilter instances"""
-        if not isinstance(other, ConvolveMatrixFilter):
-            return self if t < 0.5 else other
-
         # Step interpolation for most attributes
         return self if t < 0.5 else other

@@ -68,11 +68,8 @@ class GaussianBlurFilter(Filter):
             "feGaussianBlur", stdDeviation=std_dev_str, in_="SourceGraphic"
         )
 
-    def interpolate(self, other: Filter, t: float):
+    def blend(self, other: GaussianBlurFilter, t: float) -> GaussianBlurFilter:
         """Interpolate between two GaussianBlurFilter instances."""
-        if not isinstance(other, GaussianBlurFilter):
-            return self if t < 0.5 else other
-
         # Interpolate standard deviation
         std_deviation = (
             self.std_deviation + (other.std_deviation - self.std_deviation) * t

@@ -71,11 +71,8 @@ class ColorMatrixFilter(Filter):
             "feColorMatrix", type="matrix", values=matrix_str, in_="SourceGraphic"
         )
 
-    def interpolate(self, other: Filter, t: float):
+    def blend(self, other: ColorMatrixFilter, t: float) -> ColorMatrixFilter:
         """Interpolate between two ColorMatrixFilter instances"""
-        if not isinstance(other, ColorMatrixFilter):
-            return self if t < 0.5 else other
-
         # Interpolate each matrix value
         interpolated_matrix = tuple(
             self.matrix[i] + (other.matrix[i] - self.matrix[i]) * t for i in range(20)

@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- `Interpolatable` in `svan2d.core`: a value type of your own that derives from it blends between keystates
+- `Interpolatable` in `svan2d.core`: a value type of your own that derives from it and says in `blend` how blends between keystates; between different kinds it switches halfway
 - `RenderSession`: keeps what is reused between frames; `to_svg` and `to_drawing` accept one
 - Skia draws linear and radial gradients, and follows a group's `transform_origin`, `scale_x` and `scale_y`
 - `default_transition` takes `exact_rotation` and `covers_boundaries`
@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The center of an `Iris` transition is in scene units
 - A boolean that changes between two keystates switches halfway, as documented, instead of right after the start (to true) or at the very end (to false)
 - A gradient, pattern or filter that goes to `None` switches off halfway, as it switches on halfway when coming from `None`; it used to stay until the end
+- Gradients, patterns and filters of your own implement `blend`, for two of their kind, instead of `interpolate`
 - An unknown `morphing.vertex_loop_mapper` raises a `ValueError` instead of becoming `greedy`; `discrete`, which never had a mapper, is no longer listed
 
 ### Removed

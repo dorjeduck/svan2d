@@ -77,12 +77,8 @@ class StripesPattern(Pattern):
 
         return pattern
 
-    def interpolate(self, other: Pattern, t: float):
+    def blend(self, other: StripesPattern, t: float) -> StripesPattern:
         """Interpolate between two StripesPattern instances"""
-        if not isinstance(other, StripesPattern):
-            # Step interpolation for different pattern types
-            return self if t < 0.5 else other
-
         # Interpolate numeric values
         stripe_width = self.stripe_width + (other.stripe_width - self.stripe_width) * t
         angle = self.angle + (other.angle - self.angle) * t

@@ -36,10 +36,7 @@ class MergeNodeFilter(Filter):
             merge.append(node)
         return merge
 
-    def interpolate(self, other: Filter, t: float):
+    def blend(self, other: MergeNodeFilter, t: float) -> MergeNodeFilter:
         """Interpolate between two MergeNodeFilter instances"""
-        if not isinstance(other, MergeNodeFilter):
-            return self if t < 0.5 else other
-
         # Step interpolation
         return self if t < 0.5 else other

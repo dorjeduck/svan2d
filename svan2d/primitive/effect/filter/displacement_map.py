@@ -71,11 +71,8 @@ class DisplacementMapFilter(Filter):
             in2=self.in2,
         )
 
-    def interpolate(self, other: Filter, t: float):
+    def blend(self, other: DisplacementMapFilter, t: float) -> DisplacementMapFilter:
         """Interpolate between two DisplacementMapFilter instances"""
-        if not isinstance(other, DisplacementMapFilter):
-            return self if t < 0.5 else other
-
         scale = self.scale + (other.scale - self.scale) * t
         x_channel_selector = (
             self.x_channel_selector if t < 0.5 else other.x_channel_selector

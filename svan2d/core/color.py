@@ -5,7 +5,7 @@ import math
 from enum import StrEnum
 from typing import ClassVar
 
-from svan2d.core.interpolatable import Interpolatable
+from svan2d.core.interpolatable import Interpolatable, _Other
 
 # Type aliases
 ColorTuple = tuple[int, int, int]
@@ -222,12 +222,17 @@ class Color(Interpolatable):
     # ========================================================================
 
     def interpolate(
-        self, other: "Color", t: float, space: ColorSpace = ColorSpace.LAB
-    ) -> "Color":
+        self, other: _Other, t: float, space: ColorSpace = ColorSpace.LAB
+    ) -> "Color | _Other":
         """Interpolate toward ``other`` at ``t`` in the given color space."""
         if not isinstance(other, Color):
-            return self if t < 0.5 else other
+            return super().interpolate(other, t)
+        return self.blend(other, t, space)
 
+    def blend(
+        self, other: "Color", t: float, space: ColorSpace = ColorSpace.LAB
+    ) -> "Color":
+        """The color ``t`` of the way to ``other`` in the given color space."""
         # Handle NONE colors - step transition
         if self.is_none():
             return other

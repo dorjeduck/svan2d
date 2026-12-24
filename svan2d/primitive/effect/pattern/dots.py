@@ -89,12 +89,8 @@ class DotsPattern(Pattern):
 
         return pattern
 
-    def interpolate(self, other: Pattern, t: float):
+    def blend(self, other: DotsPattern, t: float) -> DotsPattern:
         """Interpolate between two DotsPattern instances"""
-        if not isinstance(other, DotsPattern):
-            # Step interpolation for different pattern types
-            return self if t < 0.5 else other
-
         # Interpolate numeric values
         spacing = self.spacing + (other.spacing - self.spacing) * t
         dot_radius = self.dot_radius + (other.dot_radius - self.dot_radius) * t

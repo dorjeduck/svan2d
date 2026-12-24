@@ -94,12 +94,8 @@ class GridPattern(Pattern):
 
         return pattern
 
-    def interpolate(self, other: Pattern, t: float):
+    def blend(self, other: GridPattern, t: float) -> GridPattern:
         """Interpolate between two GridPattern instances"""
-        if not isinstance(other, GridPattern):
-            # Step interpolation for different pattern types
-            return self if t < 0.5 else other
-
         # Interpolate numeric values
         spacing = self.spacing + (other.spacing - self.spacing) * t
         line_width = self.line_width + (other.line_width - self.line_width) * t

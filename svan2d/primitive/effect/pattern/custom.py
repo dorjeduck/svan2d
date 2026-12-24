@@ -76,6 +76,6 @@ class CustomPattern(Pattern):
 
         return pattern
 
-    def interpolate(self, other: Pattern, t: float):
+    def blend(self, other: CustomPattern, t: float) -> CustomPattern:
         """Custom patterns use step interpolation"""
         return self if t < 0.5 else other

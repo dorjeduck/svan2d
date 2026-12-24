@@ -79,11 +79,8 @@ class BlendFilter(Filter):
         """Convert to drawsvg FilterItem object"""
         return dw.FilterItem("feBlend", mode=self.mode, in_=self.in_, in2=self.in2)
 
-    def interpolate(self, other: Filter, t: float):
+    def blend(self, other: BlendFilter, t: float) -> BlendFilter:
         """Interpolate between two BlendFilter instances"""
-        if not isinstance(other, BlendFilter):
-            return self if t < 0.5 else other
-
         # Step interpolation for mode and inputs
         mode = self.mode if t < 0.5 else other.mode
         in_ = self.in_ if t < 0.5 else other.in_

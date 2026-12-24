@@ -64,11 +64,8 @@ class DropShadowFilter(Filter):
             flood_opacity=self.opacity,
         )
 
-    def interpolate(self, other: Filter, t: float):
+    def blend(self, other: DropShadowFilter, t: float) -> DropShadowFilter:
         """Interpolate between two DropShadowFilter instances"""
-        if not isinstance(other, DropShadowFilter):
-            return self if t < 0.5 else other
-
         from svan2d.core.color import Color
 
         # Interpolate numeric values

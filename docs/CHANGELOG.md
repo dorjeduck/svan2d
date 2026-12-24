@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A state without a renderer of its own is drawn by that of its nearest parent class
 - Skia reports a state that has only an SVG renderer of its own, instead of drawing it as its parent class
 - The center of an `Iris` transition is in scene units
+- A boolean that changes between two keystates switches halfway, as documented, instead of right after the start (to true) or at the very end (to false)
 - An unknown `morphing.vertex_loop_mapper` raises a `ValueError` instead of becoming `greedy`; `discrete`, which never had a mapper, is no longer listed
 
 ### Removed

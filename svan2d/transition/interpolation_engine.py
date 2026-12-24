@@ -395,9 +395,12 @@ class InterpolationEngine:
             if isinstance(start_value, (Gradient, Pattern, Filter)):
                 return start_value
 
-        # Numbers, angles the short way round
-        if isinstance(start_value, (int, float)) and isinstance(
-            end_value, (int, float)
+        # Numbers, angles the short way round; Python counts booleans as numbers
+        if (
+            isinstance(start_value, (int, float))
+            and isinstance(end_value, (int, float))
+            and not isinstance(start_value, bool)
+            and not isinstance(end_value, bool)
         ):
             if not exact_rotation and self._is_angle(start_state, field_name):
                 return angle(start_value, end_value, scalar_t)

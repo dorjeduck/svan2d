@@ -177,6 +177,11 @@ class TestEngineValues:
         assert blend(field_name, 350, 10, 0.5) == 360
         assert blend(field_name, 350, 10, 0.5, exact_rotation=True) == 180
 
+    @pytest.mark.parametrize("start, end", [(False, True), (True, False), (True, 3)])
+    def test_booleans_switch_halfway(self, blend, start, end):
+        assert blend("closed", start, end, 0.49) is start
+        assert blend("closed", start, end, 0.5) is end
+
     def test_other_numbers_do_not(self, blend):
         assert blend("radius", 350, 10, 0.5) == 180
 

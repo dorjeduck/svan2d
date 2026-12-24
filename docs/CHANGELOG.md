@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- `Interpolatable` in `svan2d.core`: a value type of your own that derives from it and says in `blend` how blends between keystates; between different kinds it switches halfway
+- `Interpolatable` in `svan2d.core`: a value type of your own derives from it and says in `blend` how two of its kind blend between keystates; different kinds switch halfway
 - `RenderSession`: keeps what is reused between frames; `to_svg` and `to_drawing` accept one
 - Skia draws linear and radial gradients, and follows a group's `transform_origin`, `scale_x` and `scale_y`
 - `default_transition` takes `exact_rotation` and `covers_boundaries`
@@ -24,7 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Holes are lined up with the configured `morphing.vertex_alignment_norm`, like outlines; they always used `l1`
 - Updated documentation to reflect current builder API
 - Two keystates of an element at the same time raise a `ValueError`; use the dual-state form instead
-- Exports write what was asked for or raise an error: failed frames, formats a converter cannot write, a `time_range` without frames, a PDF without a size
+- Frame, video and GIF exports raise an error instead of leaving frames out: for a frame that fails, a frame format they don't write, a `time_range` without frames
+- A PDF without a size is as large as the scene, at 96 units per inch; it had one inch per unit, and Playwright wrote none
 - An unknown converter raises a `ValueError` instead of falling back to CairoSVG
 - Adding something that is neither an element nor a scene raises a `TypeError`
 - `hold`, `fade_inout`, `bounce` and `crossfade` come from `svan2d.transition.segment`, with other parameters (`hold_duration`, `center_t`, `t_start`, `t_end`)
@@ -56,8 +57,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Patterns fill their tile, and perforated shapes no longer crash at rest
 - The automatic camera follows group transforms and group time
 - Skewed groups lean as single elements do
-- PDF pages have the size asked for, and the configured Playwright server is used
-- `ConverterType.IMAGEMAGICK` selects the ImageMagick converter
+- PDF pages have exactly the size asked for, not rounded to whole inches; given one side, Playwright writes them too
+- The Playwright server set in the configuration is used
+- `ConverterType.IMAGEMAGICK` uses ImageMagick; it was CairoSVG
 - `morphing.vertex_loop_mapper = "hungarian"` uses the Hungarian mapper
 
 ## [0.5.0-alpha] - 2026-01-23

@@ -5,12 +5,6 @@ import math
 import pytest
 
 from svan2d.core.point2d import Point2D, Points2D, _lerp
-from svan2d.core.mutable_point2d import (
-    MutablePoint2D,
-    MutablePoint2DPool,
-    get_pooled_point,
-    reset_point_pool,
-)
 
 
 @pytest.mark.unit
@@ -244,88 +238,6 @@ class TestPoints2DType:
         assert isinstance(points, list)
         assert len(points) == 2
         assert all(isinstance(p, Point2D) for p in points)
-
-
-@pytest.mark.unit
-class TestMutablePoint2D:
-    """Tests for MutablePoint2D."""
-
-    def test_create_default(self):
-        p = MutablePoint2D()
-        assert p.x == 0.0
-        assert p.y == 0.0
-
-    def test_create_with_values(self):
-        p = MutablePoint2D(10.0, 20.0)
-        assert p.x == 10.0
-        assert p.y == 20.0
-
-    def test_is_mutable(self):
-        p = MutablePoint2D(10, 20)
-        p.x = 30
-        assert p.x == 30
-
-    def test_set_method(self):
-        p = MutablePoint2D()
-        result = p.set(5.0, 10.0)
-        assert p.x == 5.0
-        assert p.y == 10.0
-        assert result is p
-
-    def test_to_point2d(self):
-        p = MutablePoint2D(10.0, 20.0)
-        frozen = p.to_point2d()
-        assert isinstance(frozen, Point2D)
-        assert frozen.x == 10.0
-        assert frozen.y == 20.0
-
-    def test_lerp_from(self):
-        p = MutablePoint2D()
-        p1 = Point2D(0, 0)
-        p2 = Point2D(10, 20)
-        result = p.lerp_from(p1, p2, 0.5)
-        assert p.x == 5.0
-        assert p.y == 10.0
-        assert result is p
-
-
-@pytest.mark.unit
-class TestMutablePoint2DPool:
-    """Tests for MutablePoint2DPool object pooling."""
-
-    def test_pool_creation(self):
-        pool = MutablePoint2DPool(10)
-        assert pool.capacity == 10
-        assert pool.used == 0
-
-    def test_pool_get(self):
-        pool = MutablePoint2DPool(10)
-        p = pool.get(5.0, 10.0)
-        assert isinstance(p, MutablePoint2D)
-        assert p.x == 5.0
-        assert p.y == 10.0
-        assert pool.used == 1
-
-    def test_pool_reset(self):
-        pool = MutablePoint2DPool(10)
-        pool.get()
-        pool.get()
-        assert pool.used == 2
-        pool.reset()
-        assert pool.used == 0
-
-    def test_pool_grows(self):
-        pool = MutablePoint2DPool(2)
-        for _ in range(5):
-            pool.get()
-        assert pool.used == 5
-        assert pool.capacity >= 5
-
-    def test_global_pool_functions(self):
-        reset_point_pool()
-        p = get_pooled_point(1.0, 2.0)
-        assert p.x == 1.0
-        assert p.y == 2.0
 
 
 @pytest.mark.unit

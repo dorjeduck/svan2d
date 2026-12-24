@@ -2,7 +2,7 @@
 
 Provides fundamental types and utilities:
 - Color: Immutable RGB color with interpolation and format conversion
-- Point2D / MutablePoint2D: 2D point types (immutable and pooled-mutable)
+- Point2D: immutable 2D point
 - Em: a length as a share of the font size
 - Interpolatable: base class for values that blend themselves
 - Logging: Configurable logging system
@@ -17,12 +17,6 @@ from .interpolatable import Interpolatable
 from .logger import (
     configure_logging,
     get_logger,
-)
-from .mutable_point2d import (
-    MutablePoint2D,
-    MutablePoint2DPool,
-    get_pooled_point,
-    reset_point_pool,
 )
 from .point2d import Point2D, Points2D
 from .scalar_functions import (
@@ -50,10 +44,6 @@ __all__ = [
     "get_logger",
     "Point2D",
     "Points2D",
-    "MutablePoint2D",
-    "MutablePoint2DPool",
-    "get_pooled_point",
-    "reset_point_pool",
     "color_to_oklab",
     "oklab_to_color",
     "lerp",

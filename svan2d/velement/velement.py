@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Any, Callable
 
 import drawsvg as dw
 
-from svan2d.core.point2d import Point2D
 from svan2d.primitive import (
     Renderer,
     State,
@@ -67,11 +66,6 @@ class VElement(BaseVElement, KeystateBuilder):
             _clip_elements if _clip_elements is not None else []
         )
 
-        # Shape list matching cache for multi-shape morphing
-        self._shape_list_cache: dict[
-            tuple[str, int], tuple[list[State], list[State]]
-        ] = {}
-
         # Builder state and the timeline compiled from it (see KeystateBuilder)
         self._builder: BuilderState = (
             _builder if _builder is not None else BuilderState()
@@ -90,7 +84,6 @@ class VElement(BaseVElement, KeystateBuilder):
         return super()._replace(
             **{
                 "clip_elements": self.clip_elements.copy(),
-                "_shape_list_cache": {},
                 **changes,
             }
         )
@@ -228,39 +221,3 @@ class VElement(BaseVElement, KeystateBuilder):
             mask_state=mask_state_at_t if mask_state_at_t is not None else state.mask_state,
             clip_states=clip_states_at_t if clip_states_at_t is not None else state.clip_states,
         )
-
-    def _ensure_shapes_matched(
-        self,
-        field_name: str,
-        segment_idx: int,
-        states1: list[State],
-        states2: list[State],
-    ) -> tuple[list[State], list[State]]:
-        """Cache M→N shape matching per (field, segment) so it's only computed once."""
-        cache_key = (field_name, segment_idx)
-
-        if cache_key in self._shape_list_cache:
-            return self._shape_list_cache[cache_key]
-
-        from svan2d.transition.align_vertices import _get_mapper_from_config
-
-        mapper = _get_mapper_from_config()
-        matches = mapper.map(states1, states2, lambda s: s.pos or Point2D(0, 0))
-
-        # Build matched state lists from matches
-        matched_states1 = []
-        matched_states2 = []
-        for match in matches:
-            if match.is_morph:
-                matched_states1.append(match.start)
-                matched_states2.append(match.end)
-            elif match.is_destruction:
-                matched_states1.append(match.start)
-                matched_states2.append(match.start)  # Morph to self (will fade out)
-            elif match.is_creation:
-                matched_states1.append(match.end)  # Morph from self (will fade in)
-                matched_states2.append(match.end)
-
-        result = (matched_states1, matched_states2)
-        self._shape_list_cache[cache_key] = result
-        return result

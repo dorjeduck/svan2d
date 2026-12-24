@@ -6,14 +6,12 @@ from .easing_resolver import EasingResolver
 from .interpolation_engine import InterpolationEngine
 from .morpher import FlubberMorpher, NativeMorpher
 from .path_morpher import PathMorpher
-from .path_resolver import PathResolver
 from .state_list_interpolator import StateListInterpolator
 
 __all__ = [
     # Infrastructure
     "InterpolationEngine",
     "EasingResolver",
-    "PathResolver",
     "PathMorpher",
     "StateListInterpolator",
     # Morphers

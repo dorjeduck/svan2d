@@ -22,7 +22,6 @@ from svan2d.velement.keystate_parser import (
 )
 from svan2d.velement.timeline import FrameFnTimeline, KeystateTimeline, Timeline
 from svan2d.velement.transition import (
-    CurveFunction,
     EasingFunction,
     TransitionConfig,
     merge_transitions,

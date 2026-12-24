@@ -14,7 +14,6 @@ from svan2d.converter.converter import ConversionError, Converter
 from svan2d.converter.size import pixel_size
 from svan2d.converter.svg_converter import SVGConverter
 from svan2d.core.logger import get_logger
-from svan2d.core.mutable_point2d import reset_point_pool
 from svan2d.vscene.base_vscene import BaseVScene
 from svan2d.vscene.render_session import RenderSession
 
@@ -68,7 +67,6 @@ class FrameRange:
     def steps(self, progress: ProgressCallback | None) -> Iterator[tuple[int, float]]:
         """Each frame's number and time, to make it now: reports the progress."""
         for frame_num, t in enumerate(self.times):
-            reset_point_pool()
             report_progress(progress, frame_num, len(self))
             yield frame_num, t
 

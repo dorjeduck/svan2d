@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 - `TypeInterpolators`
+- `PathResolver`, and `MutablePoint2D` with its pool (`MutablePoint2DPool`, `get_pooled_point`, `reset_point_pool`): svan2d itself used neither
 - `velement/segments.py`
 - `num_vertices` field of `PointState`
 - 14 settings that nothing read (`export.*`, state `x` and `y`, most visual defaults, `balance_clusters`, the servers' `log_level`)

@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from svan2d.core.interpolatable import Interpolatable
+
 
 @dataclass(frozen=True, slots=True)
-class Em:
+class Em(Interpolatable):
     """A length in em, `value` times the font size of the text it belongs to."""
 
     value: float
@@ -27,6 +29,13 @@ class Em:
     def px(self, font_size: float) -> float:
         """This length in pixels at `font_size`."""
         return self.value * font_size
+
+    def interpolate(self, other: Em, t: float) -> Em:
+        """The length in em `t` of the way to `other`, so it keeps following the
+        font size."""
+        if not isinstance(other, Em):
+            return self if t < 0.5 else other
+        return Em(self.value + (other.value - self.value) * t)
 
 
 def letter_spacing_px(spacing: float | Em | None, font_size: float) -> float:

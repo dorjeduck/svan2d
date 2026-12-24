@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from dataclasses import dataclass
 
 import drawsvg as dw
 
+from svan2d.core.interpolatable import Interpolatable
+
 
 @dataclass(frozen=True)
-class Pattern(ABC):
+class Pattern(Interpolatable):
     """Abstract base class for SVG pattern fills
 
     All pattern subclasses must implement to_drawsvg() to convert

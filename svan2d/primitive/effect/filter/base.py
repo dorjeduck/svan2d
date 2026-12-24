@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 
 import drawsvg as dw
 
+from svan2d.core.interpolatable import Interpolatable
 
-class Filter(ABC):
+
+class Filter(Interpolatable):
     """Abstract base class for SVG filter effects
 
     All filter subclasses must implement to_drawsvg() to convert

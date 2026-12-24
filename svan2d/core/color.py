@@ -5,6 +5,8 @@ import math
 from enum import StrEnum
 from typing import ClassVar
 
+from svan2d.core.interpolatable import Interpolatable
+
 # Type aliases
 ColorTuple = tuple[int, int, int]
 
@@ -24,7 +26,7 @@ class ColorSpace(StrEnum):
     LCH = "lch"
 
 
-class Color:
+class Color(Interpolatable):
     """Immutable RGB color with conversion utilities and interpolation.
 
     Use ``Color.NONE`` as a sentinel for "no color" (transparent/none).
@@ -223,6 +225,9 @@ class Color:
         self, other: "Color", t: float, space: ColorSpace = ColorSpace.LAB
     ) -> "Color":
         """Interpolate toward ``other`` at ``t`` in the given color space."""
+        if not isinstance(other, Color):
+            return self if t < 0.5 else other
+
         # Handle NONE colors - step transition
         if self.is_none():
             return other

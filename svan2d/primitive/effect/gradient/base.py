@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 
 import drawsvg as dw
 
+from svan2d.core.interpolatable import Interpolatable
 
-class Gradient(ABC):
+
+class Gradient(Interpolatable):
     """Abstract base class for gradient fills and strokes"""
 
     @abstractmethod

@@ -4,9 +4,9 @@ import logging
 from dataclasses import fields, replace
 from typing import Any, Callable, Iterator
 
-from svan2d.core.color import Color
+from svan2d.core.interpolatable import Interpolatable
 from svan2d.core.point2d import Point2D
-from svan2d.core.scalar_functions import lerp
+from svan2d.core.scalar_functions import angle, lerp, step
 from svan2d.path import SVGPath
 from svan2d.primitive.effect.filter.base import Filter
 from svan2d.primitive.effect.gradient.base import Gradient
@@ -22,7 +22,6 @@ from svan2d.transition.state_list_interpolator import (
     StateListInterpolator,
     _normalize_to_state_list,
 )
-from svan2d.transition.type_interpolators import TypeInterpolators
 
 logger = logging.getLogger(__name__)
 
@@ -62,7 +61,6 @@ class InterpolationEngine:
         self._vertex_contours_interpolator = VertexContoursInterpolator()
         self._state_interpolator = NestedStateInterpolator(self)
         self._path_morpher = PathMorpher()
-        self._type_interpolators = TypeInterpolators()
 
     @staticmethod
     def compute_changed_fields(
@@ -281,22 +279,11 @@ class InterpolationEngine:
         else:
             return replace(end_state, **interpolated_values)
 
-    def _interpolate_effect(
-        self, start_value: Any, end_value: Any, scalar_t: float
-    ) -> Any:
-        """Handle Gradient, Pattern, and Filter interpolation.
-
-        Returns _NOT_HANDLED if the values aren't matching effect types.
-        """
-        if isinstance(start_value, Gradient) and isinstance(end_value, Gradient):
-            return start_value.interpolate(end_value, scalar_t)  # type: ignore[union-attr]
-        if isinstance(start_value, Pattern) and isinstance(end_value, Pattern):
-            return start_value.interpolate(end_value, scalar_t)  # type: ignore[union-attr]
-        if isinstance(start_value, Filter) and isinstance(end_value, Filter):
-            return start_value.interpolate(end_value, scalar_t)  # type: ignore[union-attr]
-        if isinstance(start_value, (Gradient, Pattern, Filter)):
-            return start_value  # Can't interpolate between different effect types
-        return _NOT_HANDLED
+    @staticmethod
+    def _is_angle(state: State, field_name: str) -> bool:
+        """Whether the state blends this field the short way round."""
+        field = state.__dataclass_fields__.get(field_name)
+        return field is not None and state.is_angle(field)
 
     def _interpolate_state_fade(
         self, start_value: Any, end_value: Any, scalar_t: float
@@ -330,17 +317,19 @@ class InterpolationEngine:
         exact_rotation: bool = False,
     ) -> Any:
         """
-        Interpolate a single value based on its type and context.
+        Interpolate a single value.
 
-        Dispatches to specialized interpolators based on value type.
+        Who blends a value depends on what the blend has to know:
+        - the engine: states, lists of states and contours, which need the
+          morphing settings and the vertex buffer
+        - a custom function given for the field
+        - the state (``State.interpolate_field``), when its other fields matter
+        - the value itself (``Interpolatable``)
+        - the engine: numbers and angles (``exact_rotation``), points (an easing
+          per axis) and paths (the state's morph method)
 
-        Dispatch order matters:
-        - List[State] before State: lists contain States, must be caught first
-        - VertexContours before State: special field, would match State otherwise
-        - Effects and State<->None: specialized handling before generic types
-        - Custom rotation before standard angle: overrides wraparound behavior
-        - Angle before numeric: needs shortest-path wrapping
-        - Numeric and step: fallback for remaining types
+        Everything else switches at t=0.5. Lists come before states, as a state
+        may stand for a list of one.
         """
         scalar_t = _scalar_t(eased_t)
 
@@ -389,11 +378,7 @@ class InterpolationEngine:
             and field_name in segment_interpolation_config
         ):
             custom_func = segment_interpolation_config[field_name]
-            return custom_func(
-                start_value,
-                end_value,
-                self._type_interpolators._extract_scalar_t(eased_t),
-            )
+            return custom_func(start_value, end_value, scalar_t)
 
         # A field the state blends itself
         result = start_state.interpolate_field(
@@ -402,23 +387,36 @@ class InterpolationEngine:
         if result is not NotImplemented:
             return result
 
-        # Effect interpolation (Gradient, Pattern, Filter)
-        result = self._interpolate_effect(start_value, end_value, scalar_t)
-        if result is not _NOT_HANDLED:
-            return result
+        # A value that blends itself
+        if isinstance(start_value, Interpolatable):
+            if isinstance(end_value, Interpolatable):
+                return start_value.interpolate(end_value, scalar_t)  # type: ignore[union-attr]
+            # An effect without a counterpart stays until the end of the segment
+            if isinstance(start_value, (Gradient, Pattern, Filter)):
+                return start_value
+
+        # Numbers, angles the short way round
+        if isinstance(start_value, (int, float)) and isinstance(
+            end_value, (int, float)
+        ):
+            if not exact_rotation and self._is_angle(start_state, field_name):
+                return angle(start_value, end_value, scalar_t)
+            return lerp(start_value, end_value, scalar_t)
 
         # State ↔ None transitions (fade in/out)
         result = self._interpolate_state_fade(start_value, end_value, scalar_t)
         if result is not _NOT_HANDLED:
             return result
 
-        # Point2D interpolation (can use full eased_t for 2D easing)
+        # Point2D interpolation, with an easing per axis if there are two
         if isinstance(start_value, Point2D) and isinstance(end_value, Point2D):
-            return self._type_interpolators.interpolate_point2d(
-                start_value,
-                end_value,
-                eased_t,
-            )
+            if isinstance(eased_t, tuple):
+                tx, ty = eased_t
+                return Point2D(
+                    lerp(start_value.x, end_value.x, tx),
+                    lerp(start_value.y, end_value.y, ty),
+                )
+            return start_value.lerp(end_value, eased_t)
 
         # SVG Path interpolation
         if isinstance(start_value, SVGPath) and isinstance(end_value, SVGPath):
@@ -426,32 +424,5 @@ class InterpolationEngine:
                 start_state, start_value, end_value, scalar_t
             )
 
-        # Color interpolation
-        if isinstance(start_value, Color) and isinstance(end_value, Color):
-            return self._type_interpolators.interpolate_color(
-                start_value, end_value, eased_t
-            )
-
-        # Angle interpolation (with wraparound handling)
-        if (
-            self._type_interpolators.is_angle_field(start_state, field_name)
-            and isinstance(start_value, (int, float))
-            and isinstance(end_value, (int, float))
-        ):
-            if not exact_rotation:
-                return self._type_interpolators.interpolate_angle(
-                    start_value, end_value, eased_t
-                )
-
-        # Numeric interpolation
-        if isinstance(start_value, (int, float)) and isinstance(
-            end_value, (int, float)
-        ):
-            return self._type_interpolators.interpolate_numeric(
-                start_value, end_value, eased_t
-            )
-
-        # Non-numeric values: step function at t=0.5
-        return self._type_interpolators.interpolate_step(
-            start_value, end_value, eased_t
-        )
+        # Everything else: step function at t=0.5
+        return step(start_value, end_value, scalar_t)

@@ -8,14 +8,12 @@ from .morpher import FlubberMorpher, NativeMorpher
 from .path_morpher import PathMorpher
 from .path_resolver import PathResolver
 from .state_list_interpolator import StateListInterpolator
-from .type_interpolators import TypeInterpolators
 
 __all__ = [
     # Infrastructure
     "InterpolationEngine",
     "EasingResolver",
     "PathResolver",
-    "TypeInterpolators",
     "PathMorpher",
     "StateListInterpolator",
     # Morphers

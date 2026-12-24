@@ -54,13 +54,11 @@ class TextState(ColorState):
     def interpolate_field(
         self, end: Any, field_name: str, start_value: Any, end_value: Any, t: float
     ) -> Any:
-        """Letter spacing in em blends in em, so it keeps following the font
-        size; between pixels and em it blends in pixels."""
+        """Letter spacing between pixels and em blends in pixels: only the state
+        knows the font size. Two of a kind blend by themselves."""
         if field_name != "letter_spacing":
             return NotImplemented
-        if isinstance(start_value, Em) and isinstance(end_value, Em):
-            return Em(start_value.value + (end_value.value - start_value.value) * t)
-        if isinstance(start_value, Em) or isinstance(end_value, Em):
+        if isinstance(start_value, Em) != isinstance(end_value, Em):
             start_px = letter_spacing_px(start_value, self.font_size)
             end_px = letter_spacing_px(end_value, end.font_size)
             return start_px + (end_px - start_px) * t

@@ -7,8 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `Interpolatable` in `svan2d.core`: a value type of your own that derives from it blends between keystates
+- `RenderSession`: keeps what is reused between frames; `to_svg` and `to_drawing` accept one
+- Skia draws linear and radial gradients, and follows a group's `transform_origin`, `scale_x` and `scale_y`
+- `default_transition` takes `exact_rotation` and `covers_boundaries`
+- Builder calls also work after an element has been rendered
+
 ### Changed
 - Updated documentation to reflect current builder API
+- Two keystates of an element at the same time raise a `ValueError`; use the dual-state form instead
+- Exports write what was asked for or raise an error: failed frames, formats a converter cannot write, a `time_range` without frames, a PDF without a size
+- An unknown converter raises a `ValueError` instead of falling back to CairoSVG
+- Adding something that is neither an element nor a scene raises a `TypeError`
+- `hold`, `fade_inout`, `bounce` and `crossfade` come from `svan2d.transition.segment`, with other parameters (`hold_duration`, `center_t`, `t_start`, `t_end`)
+- States appearing in or vanishing from a list fade by their opacity alone: half visible halfway, not a quarter
+- A state without a renderer of its own is drawn by that of its nearest parent class
+- Skia reports a state that has only an SVG renderer of its own, instead of drawing it as its parent class
+- The center of an `Iris` transition is in scene units
+
+### Removed
+- `TypeInterpolators`
+- `velement/segments.py`
+- `num_vertices` field of `PointState`
+- 14 settings that nothing read (`export.*`, state `x` and `y`, most visual defaults, `balance_clusters`, the servers' `log_level`)
+
+### Fixed
+- A frame depends only on the scene and the time, not on the frames rendered before it
+- Builder calls keep `frame_fn` and every transition setting
+- Patterns fill their tile, and perforated shapes no longer crash at rest
+- The automatic camera follows group transforms and group time
+- Skewed groups lean as single elements do
+- PDF pages have the size asked for, and the configured Playwright server is used
+- `ConverterType.IMAGEMAGICK` selects the ImageMagick converter
 
 ## [0.5.0-alpha] - 2026-01-23
 

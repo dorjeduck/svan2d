@@ -8,9 +8,6 @@ from svan2d.core.interpolatable import Interpolatable
 from svan2d.core.point2d import Point2D
 from svan2d.core.scalar_functions import angle, lerp, step
 from svan2d.path import SVGPath
-from svan2d.primitive.effect.filter.base import Filter
-from svan2d.primitive.effect.gradient.base import Gradient
-from svan2d.primitive.effect.pattern.base import Pattern
 from svan2d.primitive.state.base import State
 from svan2d.primitive.vertex.vertex_contours import VertexContours
 from svan2d.transition.interpolators import (
@@ -388,12 +385,10 @@ class InterpolationEngine:
             return result
 
         # A value that blends itself
-        if isinstance(start_value, Interpolatable):
-            if isinstance(end_value, Interpolatable):
-                return start_value.interpolate(end_value, scalar_t)  # type: ignore[union-attr]
-            # An effect without a counterpart stays until the end of the segment
-            if isinstance(start_value, (Gradient, Pattern, Filter)):
-                return start_value
+        if isinstance(start_value, Interpolatable) and isinstance(
+            end_value, Interpolatable
+        ):
+            return start_value.interpolate(end_value, scalar_t)  # type: ignore[union-attr]
 
         # Numbers, angles the short way round; Python counts booleans as numbers
         if (

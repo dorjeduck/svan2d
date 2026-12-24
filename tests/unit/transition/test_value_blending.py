@@ -158,10 +158,16 @@ class TestBuiltInValues:
         assert blend("filter", BLUR, GaussianBlurFilter(8), 0.5).std_deviation == 6
 
     @pytest.mark.parametrize("effect", [GRADIENT, BLUR])
-    def test_effect_to_none_stays_and_from_none_appears_halfway(self, blend, effect):
-        assert blend("level", effect, None, 0.99) is effect
+    def test_effect_switches_halfway_to_and_from_none(self, blend, effect):
+        assert blend("level", effect, None, 0.49) is effect
+        assert blend("level", effect, None, 0.5) is None
         assert blend("level", None, effect, 0.49) is None
         assert blend("level", None, effect, 0.5) is effect
+
+    def test_an_element_loses_its_gradient_halfway(self):
+        element = VElement().keystates([gauge(fill_gradient=GRADIENT), gauge()])
+        assert element.get_frame(0.49).fill_gradient is GRADIENT
+        assert element.get_frame(0.5).fill_gradient is None
 
 
 class TestEngineValues:

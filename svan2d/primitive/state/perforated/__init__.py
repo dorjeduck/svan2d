@@ -15,6 +15,7 @@ from .circle import PerforatedCircleState
 from .ellipse import PerforatedEllipseState
 from .polygon import PerforatedPolygonState
 from .rectangle import PerforatedRectangleState
+from .square import PerforatedSquareState
 from .star import PerforatedStarState
 from .triangle import PerforatedTriangleState
 
@@ -35,6 +36,7 @@ __all__ = [
     "PerforatedStarState",
     "PerforatedEllipseState",
     "PerforatedRectangleState",
+    "PerforatedSquareState",
     "PerforatedPolygonState",
     "PerforatedTriangleState",
 ]

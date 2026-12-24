@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `default_transition` takes `exact_rotation` and `covers_boundaries`
 - Builder calls also work after an element has been rendered
 - `py.typed`: type checkers use svan2d's own annotations
+- `PerforatedSquareState` can be imported like the other perforated shapes
 
 ### Changed
 - Updated documentation to reflect current builder API

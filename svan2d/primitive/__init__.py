@@ -83,6 +83,7 @@ __all__ = [
     "PerforatedStarState",
     "PerforatedEllipseState",
     "PerforatedRectangleState",
+    "PerforatedSquareState",
     "PerforatedPolygonState",
     "PerforatedTriangleState",
     "PathAndTextVariantsState",

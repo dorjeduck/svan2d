@@ -11,7 +11,7 @@ from svan2d.primitive.state.state_collection import StateCollectionState
 from svan2d.skia.base import SkiaContext, SkiaRenderer
 
 
-class StateCollectionSkiaRenderer(SkiaRenderer):
+class StateCollectionSkiaRenderer(SkiaRenderer["StateCollectionState"]):
     """Renders each state in the collection as an independent element."""
 
     def draw_core(self, canvas, state: StateCollectionState, ctx: SkiaContext) -> None:

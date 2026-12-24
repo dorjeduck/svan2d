@@ -49,10 +49,7 @@ class BrowserPool:
         """Initialize browser on server startup."""
         logger.info("Starting Playwright browser pool...")
         self._playwright = await async_playwright().start()
-        self._browser = await self._playwright.chromium.launch(
-            headless=True,
-            args=["--no-sandbox", "--disable-dev-shm-usage"],
-        )
+        self._browser = await self._launch_browser(self._playwright)
         logger.info(f"Browser pool ready (max_pages={self.max_pages})")
 
     async def _ensure_browser(self):
@@ -78,11 +75,15 @@ class BrowserPool:
             self._pages_created = 0
             if self._playwright is None:
                 self._playwright = await async_playwright().start()
-            self._browser = await self._playwright.chromium.launch(
-                headless=True,
-                args=["--no-sandbox", "--disable-dev-shm-usage"],
-            )
+            self._browser = await self._launch_browser(self._playwright)
             logger.info("Browser relaunched")
+
+    @staticmethod
+    async def _launch_browser(playwright: Playwright) -> Browser:
+        return await playwright.chromium.launch(
+            headless=True,
+            args=["--no-sandbox", "--disable-dev-shm-usage"],
+        )
 
     async def stop(self):
         """Clean up browser on server shutdown."""
@@ -115,6 +116,7 @@ class BrowserPool:
 
                 async with self._lock:
                     if self._pages_created < self.max_pages:
+                        assert self._browser is not None  # _ensure_browser started it
                         page = await self._browser.new_page()
                         self._pages_created += 1
                         logger.debug(

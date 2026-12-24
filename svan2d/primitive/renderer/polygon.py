@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from ..state.polygon import PolygonState
 
 
-class PolygonRenderer(Renderer):
+class PolygonRenderer(Renderer["PolygonState"]):
     """Renderer for polygon elements."""
 
     def _render_core(

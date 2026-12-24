@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from ..state.heart import HeartState
 
 
-class HeartRenderer(Renderer):
+class HeartRenderer(Renderer["HeartState"]):
     """Renders heart shapes as SVG paths"""
 
     def _render_core(self, state: "HeartState", drawing=None) -> dw.Group:

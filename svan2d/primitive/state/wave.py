@@ -27,8 +27,8 @@ class WaveState(VertexState):
         x1:float,y1:float,x2:float,y2:float,
         amplitude:float,
         frequency:float,
-        scale:float|None=None,
-        opacity:float|None=None,
+        scale:float=1,
+        opacity:float=1,
     )-> WaveState:
         cx, cy, calc_rotation, length =  line_endpoints_to_center_rotation_length(x1,y1,x2,y2)
         return WaveState(

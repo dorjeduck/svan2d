@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from ..state.path import PathState
 
 
-class PathRenderer(Renderer):
+class PathRenderer(Renderer["PathState"]):
     """Renderer class for rendering custom SVG path elements"""
 
     def _render_core(

@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from ..state.ellipse import EllipseState
 
 
-class EllipseRenderer(Renderer):
+class EllipseRenderer(Renderer["EllipseState"]):
     """Renderer class for rendering ellipse elements"""
 
     def _render_core(

@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
 
 
-class StarRenderer(Renderer):
+class StarRenderer(Renderer["StarState"]):
     """Renderer class for rendering star elements"""
 
     def _render_core(

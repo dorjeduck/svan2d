@@ -9,7 +9,7 @@ from svan2d.primitive.state.polygon import PolygonState
 from svan2d.skia.base import SkiaContext, SkiaRenderer
 
 
-class PolygonSkiaRenderer(SkiaRenderer):
+class PolygonSkiaRenderer(SkiaRenderer["PolygonState"]):
     """Mirror of PolygonRenderer: regular polygon corners from East (0deg)."""
 
     def draw_core(self, canvas, state: PolygonState, ctx: SkiaContext) -> None:

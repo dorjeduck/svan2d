@@ -7,13 +7,15 @@ from typing import TYPE_CHECKING, Any
 
 import drawsvg as dw
 
+from svan2d.core.color import Color
+
 from .base import Renderer
 
 if TYPE_CHECKING:
     from ..state.path_and_text_variants import PathAndTextVariantsState
 
 
-class PathAndTextVariantsRenderer(Renderer, ABC):
+class PathAndTextVariantsRenderer(Renderer["PathAndTextVariantsState"], ABC):
     """Abstract base class for renderers with multiple path variants and text labels
 
     Subclasses just need to define PATH_VARIANTS dictionary with:
@@ -59,12 +61,7 @@ class PathAndTextVariantsRenderer(Renderer, ABC):
         Returns:
             drawsvg Group containing both path(s) and text
         """
-        fill_color = state.fill_color.to_rgb_string()
-        text_color = (
-            state.text_color.to_rgb_string()
-            if state.text_color
-            else state.fill_color.to_rgb_string()
-        )
+        text_color = (state.text_color or state.fill_color or Color.NONE).to_rgb_string()
 
         # Get the path variant data - can be single path or list of paths
         variant_data = self.variant_data(state)
@@ -120,7 +117,7 @@ class PathAndTextVariantsRenderer(Renderer, ABC):
             "letter_spacing": state.letter_spacing,
             "font_weight": state.font_weight,
             "fill": text_color,
-            "stroke": state.stroke_color.to_rgb_string(),
+            "stroke": (state.stroke_color or Color.NONE).to_rgb_string(),
             "fill_opacity": state.fill_opacity,
             "stroke_opacity": state.stroke_opacity,
             "text_anchor": state.text_align,

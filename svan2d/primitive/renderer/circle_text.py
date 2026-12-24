@@ -36,7 +36,7 @@ def _angle_fraction(angle: float, text_facing_inward: bool) -> float:
     return (angle - 90) % 360 / 360
 
 
-class CircleTextRenderer(Renderer):
+class CircleTextRenderer(Renderer["CircleTextState"]):
     """Renderer for text laid out along a circular path."""
 
     def __init__(self) -> None:

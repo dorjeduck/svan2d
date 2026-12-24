@@ -11,7 +11,7 @@ from svan2d.primitive.state.arc import ArcState
 from svan2d.skia.base import SkiaContext, SkiaRenderer
 
 
-class ArcSkiaRenderer(SkiaRenderer):
+class ArcSkiaRenderer(SkiaRenderer["ArcState"]):
     """Circular arc drawn with skia.Path.arcTo (SVG 'A' semantics)."""
 
     def draw_core(self, canvas, state: ArcState, ctx: SkiaContext) -> None:

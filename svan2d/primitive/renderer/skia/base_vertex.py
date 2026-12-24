@@ -15,7 +15,7 @@ from svan2d.primitive.state.base_vertex import VertexState
 from svan2d.skia.base import SkiaContext, SkiaRenderer
 
 
-class VertexSkiaRenderer(SkiaRenderer):
+class VertexSkiaRenderer(SkiaRenderer["VertexState"]):
     """Faithful mirror of VertexRenderer: renders a state's contours."""
 
     def draw_core(self, canvas, state: VertexState, ctx: SkiaContext) -> None:

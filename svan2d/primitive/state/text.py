@@ -49,6 +49,7 @@ class TextState(ColorState):
     @property
     def letter_spacing_px(self) -> float:
         """The spacing in pixels at this state's font size."""
+        assert not isinstance(self.letter_spacing, str)  # __post_init__ parsed it
         return letter_spacing_px(self.letter_spacing, self.font_size)
 
     def interpolate_field(

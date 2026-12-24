@@ -4,13 +4,15 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import replace
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Generic, TypeVar, cast
 
 if TYPE_CHECKING:
     from svan2d.primitive.state.base import State
     from svan2d.primitive.state.base_vertex import VertexState
 
 import drawsvg as dw
+
+StateT = TypeVar("StateT", bound="State")
 
 
 def _set_elem_attr(elem: dw.DrawingElement, key: str, value: Any) -> None:
@@ -24,8 +26,9 @@ def _set_elem_attr(elem: dw.DrawingElement, key: str, value: Any) -> None:
         args[key] = value
 
 
-class Renderer(ABC):
-    """Abstract base class for all renderer classes
+class Renderer(ABC, Generic[StateT]):
+    """Abstract base class for all renderer classes, of the state it draws:
+    `class CircleRenderer(Renderer["CircleState"])`
 
     Each renderer must implement core geometry in _render_core.
     The base render method applies transforms and opacity.
@@ -80,7 +83,7 @@ class Renderer(ABC):
 
     @abstractmethod
     def _render_core(
-        self, state: State, drawing: dw.Drawing | None = None
+        self, state: StateT, drawing: dw.Drawing | None = None
     ) -> dw.DrawingElement:
         """Render the shape itself (without transforms).
 
@@ -91,7 +94,7 @@ class Renderer(ABC):
         pass
 
     def render(
-        self, state: State, drawing: dw.Drawing | None = None
+        self, state: StateT, drawing: dw.Drawing | None = None
     ) -> dw.DrawingElement:
         # Aligned contours are the signal of an in-progress vertex morph.
         # Any renderer handed such a state must defer to VertexRenderer,

@@ -11,14 +11,17 @@ as PathVariantsRenderer._render_core does.
 from __future__ import annotations
 
 from abc import ABC
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from svan2d.path.svg_path import SVGPath
 from svan2d.primitive.renderer.skia._common import _svgpath_to_skia
 from svan2d.skia.base import SkiaContext, SkiaRenderer
 
+if TYPE_CHECKING:
+    from svan2d.primitive.state.path_variants import PathVariantsState
 
-class PathVariantsSkiaRenderer(SkiaRenderer, ABC):
+
+class PathVariantsSkiaRenderer(SkiaRenderer["PathVariantsState"], ABC):
     """Skia mirror of PathVariantsRenderer; subclasses define PATH_VARIANTS."""
 
     PATH_VARIANTS: dict[str, dict[str, Any]] = {}
@@ -36,7 +39,7 @@ class PathVariantsSkiaRenderer(SkiaRenderer, ABC):
             raise ValueError(f"Unknown variant '{variant}'. Available: {available}")
         return cls.PATH_VARIANTS[variant]
 
-    def draw_core(self, canvas, state, ctx: SkiaContext) -> None:
+    def draw_core(self, canvas, state: "PathVariantsState", ctx: SkiaContext) -> None:
         variant_data = self.variant_data(state)
         cx, cy = variant_data["center"]
         fill = self.fill_paint(state)

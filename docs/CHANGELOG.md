@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `PerforatedSquareState` can be imported like the other perforated shapes
 - `StateTransition` and `StateListTransition` in `svan2d.transition`: the way between two states or two lists of states, prepared once and asked for every frame
 - Hole shapes of your own: a class that derives from `Shape` and says in `_generate_outline` what it looks like
+- Renderers can name the state they draw, `Renderer[MyState]` and `SkiaRenderer[MyState]`, so that type checkers know it; without it they work as before
 
 ### Changed
 - Shapes in lists, clips and masks are matched and lined up once per transition instead of in every frame, and the search for the best fit stops early: morphs of collections and words render many times faster
@@ -52,6 +53,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - A shape that turns while it becomes another one keeps its size; it shrank on the way, in a list by 180° to nothing
 - A shape with holes in a list can become one without; it raised a `TypeError`
+- `LineState.from_endpoints` with a color but no width draws a line 1 wide; it raised a `TypeError`
+- Type checkers know the states: the decorators `renderer` and `skia_renderer` hid what they are
 - A frame depends only on the scene and the time, not on the frames rendered before it
 - Builder calls keep `frame_fn` and every transition setting
 - Patterns fill their tile, and perforated shapes no longer crash at rest

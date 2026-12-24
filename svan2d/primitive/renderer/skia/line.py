@@ -9,7 +9,7 @@ from svan2d.primitive.state.line import LineState
 from svan2d.skia.base import SkiaContext, SkiaRenderer
 
 
-class LineSkiaRenderer(SkiaRenderer):
+class LineSkiaRenderer(SkiaRenderer["LineState"]):
     """Mirror of LineRenderer: single segment from (-length/2,0) to (length/2,0)."""
 
     def draw_core(self, canvas, state: LineState, ctx: SkiaContext) -> None:

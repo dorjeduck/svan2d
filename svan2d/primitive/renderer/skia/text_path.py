@@ -14,7 +14,7 @@ from svan2d.primitive.state.text_path import TextPathState
 from svan2d.skia.base import SkiaContext, SkiaRenderer
 
 
-class TextPathSkiaRenderer(SkiaRenderer):
+class TextPathSkiaRenderer(SkiaRenderer["TextPathState"]):
     """Mirror of TextPathRenderer: each glyph cached as an SVG path, drawn filled."""
 
     def draw_core(self, canvas, state: TextPathState, ctx: SkiaContext) -> None:

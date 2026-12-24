@@ -8,7 +8,7 @@ from svan2d.primitive.state.radial_segments import RadialSegmentsState
 from svan2d.skia.base import SkiaContext, SkiaRenderer
 
 
-class RadialSegmentsSkiaRenderer(SkiaRenderer):
+class RadialSegmentsSkiaRenderer(SkiaRenderer["RadialSegmentsState"]):
     """Radial line segments from the origin at given angles.
 
     Mirrors RadialSegmentsRenderer: 0° = East, CCW positive; local Y negated

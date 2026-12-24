@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from ..state.number import NumberState
 
 
-class NumberRenderer(Renderer):
+class NumberRenderer(Renderer["NumberState"]):
     """Renderer for number elements
 
     Supports two rendering modes:

@@ -57,7 +57,7 @@ def _wrap_orientation_children(parent: ET.Element) -> None:
         parent.append(c)
 
 
-class RawSvgRenderer(Renderer):
+class RawSvgRenderer(Renderer["RawSvgState"]):
     """
     Renderer that renders raw SVG data.
 

@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 
 
-class RadialSegmentsRenderer(Renderer):
+class RadialSegmentsRenderer(Renderer["RadialSegmentsState"]):
 
     def _render_core(
         self, state: "RadialSegmentsState", drawing: dw.Drawing | None = None

@@ -15,7 +15,7 @@ from svan2d.primitive.state.path import PathState
 from svan2d.skia.base import SkiaContext, SkiaRenderer
 
 
-class PathSkiaRenderer(SkiaRenderer):
+class PathSkiaRenderer(SkiaRenderer["PathState"]):
     """Mirror of PathRenderer: an SVG path (`d`), fill-rule, dash, draw_commands/progress.
 
     Geometry is taken from svan2d's own SVGPath.to_cubic_beziers() (the canonical

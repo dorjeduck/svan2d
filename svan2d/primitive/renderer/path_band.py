@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from ..state.path_band import PathBandState
 
 
-class PathBandRenderer(Renderer):
+class PathBandRenderer(Renderer["PathBandState"]):
     """Renderer for PathBandState.
 
     Emits a <g> containing one <line> per segment. Per-segment stroke_opacity

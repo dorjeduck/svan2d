@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from ..state.line import LineState
 
 
-class LineRenderer(Renderer):
+class LineRenderer(Renderer["LineState"]):
     """Renderer for line elements."""
 
     @staticmethod

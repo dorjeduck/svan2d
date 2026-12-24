@@ -9,7 +9,7 @@ from svan2d.primitive.state.circle import CircleState
 from svan2d.skia.base import SkiaContext, SkiaRenderer
 
 
-class CircleSkiaRenderer(SkiaRenderer):
+class CircleSkiaRenderer(SkiaRenderer["CircleState"]):
     """Mirror of CircleRenderer: circle centered at origin, radius=state.radius."""
 
     def draw_core(self, canvas, state: CircleState, ctx: SkiaContext) -> None:

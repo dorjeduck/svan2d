@@ -10,7 +10,7 @@ from svan2d.primitive.state.number import NumberState
 from svan2d.skia.base import SkiaContext, smooth_font
 
 
-class NumberSkiaRenderer(TextSkiaRenderer):
+class NumberSkiaRenderer(TextSkiaRenderer[NumberState]):
     """Mirror of NumberRenderer.
 
     Standard formats render as a single text element (handled by the base

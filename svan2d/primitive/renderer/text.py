@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from ..state.text import TextState
 
 
-class TextRenderer(Renderer):
+class TextRenderer(Renderer["TextState"]):
     """Renderer class for rendering text elements"""
 
     def _render_core(

@@ -12,18 +12,20 @@ class's Skia version, and a transition written outside svan2d registers its own
 the same way.
 """
 
-from typing import Any, Type
+from typing import Any, Callable, Type, TypeVar
 
 from svan2d.primitive.registry import _resolve_skia
+
+_C = TypeVar("_C", bound=type)
 
 _skia_transition_registry: dict[Type, "str | Type"] = {}
 _skia_transition_cache: dict[Type, Any] = {}
 
 
-def skia_transition(path: str):
+def skia_transition(path: str) -> Callable[[_C], _C]:
     """Decorator placed ON A TRANSITION CLASS to assign its Skia version."""
 
-    def decorator(transition_class: Type) -> Type:
+    def decorator(transition_class: _C) -> _C:
         if transition_class in _skia_transition_registry:
             raise RuntimeError(
                 f"Transition '{transition_class.__name__}' already has a Skia version "

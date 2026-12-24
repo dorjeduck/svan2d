@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from typing import overload
 
 from svan2d.core.point2d import Point2D, Points2D
 
@@ -44,8 +45,14 @@ class VertexLoop:
         """Number of vertices in the loop"""
         return len(self._vertices)
 
-    def __getitem__(self, index: int) -> Point2D:
-        """Get vertex at index"""
+    @overload
+    def __getitem__(self, index: int) -> Point2D: ...
+
+    @overload
+    def __getitem__(self, index: slice) -> Points2D: ...
+
+    def __getitem__(self, index: int | slice) -> Point2D | Points2D:
+        """Get vertex at index, or the vertices of a slice"""
         return self._vertices[index]
 
     def centroid(self) -> Point2D:

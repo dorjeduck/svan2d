@@ -10,7 +10,7 @@ from svan2d.primitive.state.astroid import AstroidState
 from svan2d.skia.base import SkiaContext, SkiaRenderer
 
 
-class AstroidSkiaRenderer(SkiaRenderer):
+class AstroidSkiaRenderer(SkiaRenderer["AstroidState"]):
     """Cusps joined by inward-bending quadratic Beziers (SVG 'Q' semantics)."""
 
     def draw_core(self, canvas, state: AstroidState, ctx: SkiaContext) -> None:

@@ -9,7 +9,7 @@ from svan2d.primitive.state.star import StarState
 from svan2d.skia.base import SkiaContext, SkiaRenderer
 
 
-class StarSkiaRenderer(SkiaRenderer):
+class StarSkiaRenderer(SkiaRenderer["StarState"]):
     """Mirror of StarRenderer: alternating outer/inner radii from East (0deg)."""
 
     def draw_core(self, canvas, state: StarState, ctx: SkiaContext) -> None:

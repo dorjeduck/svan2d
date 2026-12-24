@@ -8,7 +8,7 @@ from svan2d.primitive.state.ring import RingState
 from svan2d.skia.base import SkiaContext, SkiaRenderer
 
 
-class RingSkiaRenderer(SkiaRenderer):
+class RingSkiaRenderer(SkiaRenderer["RingState"]):
     """Annulus drawn as two concentric circles with even-odd fill."""
 
     def draw_core(self, canvas, state: RingState, ctx: SkiaContext) -> None:

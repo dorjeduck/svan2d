@@ -11,7 +11,7 @@ from svan2d.primitive.state.image import ImageState
 from svan2d.skia.base import SkiaContext, SkiaRenderer, SkiaUnsupported
 
 
-class ImageSkiaRenderer(SkiaRenderer):
+class ImageSkiaRenderer(SkiaRenderer["ImageState"]):
     """Mirror of ImageRenderer: decoded bitmap centered, with fit modes."""
 
     def draw_core(self, canvas, state: ImageState, ctx: SkiaContext) -> None:

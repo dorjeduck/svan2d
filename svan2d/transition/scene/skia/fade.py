@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from svan2d.skia.base import SkiaSceneTransition
 from svan2d.transition.scene.skia._common import draw_background, with_opacity
 
+if TYPE_CHECKING:
+    from svan2d.transition.scene.fade import Fade
 
-class FadeSkia(SkiaSceneTransition):
-    def draw(self, canvas, transition, scene_out, scene_in, draw_out, draw_in, progress, ctx) -> None:
+
+class FadeSkia(SkiaSceneTransition["Fade"]):
+    def draw(self, canvas, transition: "Fade", scene_out, scene_in, draw_out, draw_in, progress, ctx) -> None:
         draw_background(
             canvas,
             transition._get_interpolated_background(scene_out, scene_in, progress),

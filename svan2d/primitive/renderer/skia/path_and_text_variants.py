@@ -11,7 +11,7 @@ label is drawn as system-font text — exactly as _render_core does.
 from __future__ import annotations
 
 from abc import ABC
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import skia
 
@@ -23,8 +23,11 @@ from svan2d.primitive.renderer.skia._common import (
 )
 from svan2d.skia.base import SkiaContext, SkiaRenderer, skia_color, smooth_font
 
+if TYPE_CHECKING:
+    from svan2d.primitive.state.path_and_text_variants import PathAndTextVariantsState
 
-class PathAndTextVariantsSkiaRenderer(SkiaRenderer, ABC):
+
+class PathAndTextVariantsSkiaRenderer(SkiaRenderer["PathAndTextVariantsState"], ABC):
     """Skia mirror of PathAndTextVariantsRenderer; subclasses define PATH_VARIANTS."""
 
     PATH_VARIANTS: dict[str, dict[str, Any]] = {}
@@ -42,7 +45,7 @@ class PathAndTextVariantsSkiaRenderer(SkiaRenderer, ABC):
             raise ValueError(f"Unknown variant '{variant}'. Available: {available}")
         return cls.PATH_VARIANTS[variant]
 
-    def draw_core(self, canvas, state, ctx: SkiaContext) -> None:
+    def draw_core(self, canvas, state: "PathAndTextVariantsState", ctx: SkiaContext) -> None:
         variant_data = self.variant_data(state)
         cx, cy = variant_data["center"]
         scale_factor = state.size / variant_data["viewbox"]

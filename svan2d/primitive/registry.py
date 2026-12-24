@@ -22,7 +22,9 @@ Usage:
 """
 
 import importlib
-from typing import Any, Type
+from typing import Any, Callable, Type, TypeVar
+
+_C = TypeVar("_C", bound=type)
 
 # Maps state classes → renderer classes
 _renderer_registry: dict[Type, Type] = {}
@@ -31,7 +33,7 @@ _renderer_registry: dict[Type, Type] = {}
 _renderer_cache: dict[Type, Any] = {}
 
 
-def renderer(renderer_class):
+def renderer(renderer_class) -> Callable[[_C], _C]:
     """
     Decorator used ON A STATE CLASS to assign its renderer.
 
@@ -48,7 +50,7 @@ def renderer(renderer_class):
         class CircleState(VertexState):
             ...
     """
-    def decorator(state_class: Type):
+    def decorator(state_class: _C) -> _C:
         # Prevent accidentally assigning multiple renderers to one state
         if state_class in _renderer_registry:
             raise RuntimeError(
@@ -149,7 +151,7 @@ _skia_cache: dict[Type, Any] = {}
 SKIA_UNSUPPORTED: Any = object()
 
 
-def skia_renderer(path: str):
+def skia_renderer(path: str) -> Callable[[_C], _C]:
     """Decorator placed ON A STATE CLASS to assign its default Skia renderer.
 
     ``path`` is a dotted "module:Class" import string, resolved lazily on first
@@ -167,7 +169,7 @@ def skia_renderer(path: str):
             ...
     """
 
-    def decorator(state_class: Type) -> Type:
+    def decorator(state_class: _C) -> _C:
         if state_class in _skia_registry:
             raise RuntimeError(
                 f"State '{state_class.__name__}' already has a Skia renderer "

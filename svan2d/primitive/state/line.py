@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from svan2d.core.color import Color
 from svan2d.core.point2d import Point2D
 from svan2d.primitive.registry import renderer, skia_renderer
 from svan2d.primitive.renderer.line import LineRenderer
@@ -34,11 +35,11 @@ class LineState(VertexState):
         y1: float,
         x2: float,
         y2: float,
-        stroke_color: str | None = None,
-        stroke_width: float | None = None,
+        stroke_color: Color | None = None,
+        stroke_width: float = 1,
         stroke_dasharray: str | None = None,
-        stroke_linecap: str | None = None,
-        scale: float | None = None,
+        stroke_linecap: str = "butt",
+        scale: float = 1,
         rotation: float = 0,
         opacity: float = 1,
     ) -> LineState:

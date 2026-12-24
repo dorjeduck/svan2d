@@ -21,7 +21,7 @@ from svan2d.skia.base import SkiaContext, SkiaRenderer, SkiaUnsupported
 _warned = False
 
 
-class RawSvgSkiaRenderer(SkiaRenderer):
+class RawSvgSkiaRenderer(SkiaRenderer["RawSvgState"]):
     """Best-effort raw-SVG renderer backed by skia.SVGDOM.
 
     Holds a one-slot cache of the parsed SVGDOM keyed on the identity of

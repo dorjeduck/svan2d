@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from ..state.text_path import TextPathState
 
 
-class TextPathRenderer(Renderer):
+class TextPathRenderer(Renderer["TextPathState"]):
     """Renderer that converts text to SVG paths.
 
     Unlike TextRenderer which uses <text> elements, this renderer

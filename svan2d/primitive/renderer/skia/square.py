@@ -7,7 +7,7 @@ from svan2d.primitive.state.square import SquareState
 from svan2d.skia.base import SkiaContext, SkiaRenderer
 
 
-class SquareSkiaRenderer(SkiaRenderer):
+class SquareSkiaRenderer(SkiaRenderer["SquareState"]):
     """Mirror of SquareRenderer: square centered at origin, optional corner radius."""
 
     def draw_core(self, canvas, state: SquareState, ctx: SkiaContext) -> None:

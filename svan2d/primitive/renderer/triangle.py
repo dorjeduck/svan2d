@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from ..state.triangle import TriangleState
 
 
-class TriangleRenderer(Renderer):
+class TriangleRenderer(Renderer["TriangleState"]):
     """Renderer class for rendering triangle elements
 
     Creates an equilateral triangle pointing upward

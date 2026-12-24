@@ -72,7 +72,7 @@ class _StyleParams:
         )
 
 
-class VertexRenderer(Renderer):
+class VertexRenderer(Renderer["VertexState"]):
     """Renderer for vertex-based shapes with multi-contour support
 
     Handles both open and closed shapes, with special logic for fill behavior:
@@ -90,7 +90,7 @@ class VertexRenderer(Renderer):
     - Hole strokes rendered separately at normal width
     """
 
-    def _render_core(  # type: ignore[override]
+    def _render_core(
         self, state: VertexState, drawing: dw.Drawing | None = None
     ) -> dw.Group:
         """Render the vertex-based shape."""
@@ -264,8 +264,9 @@ class VertexRenderer(Renderer):
     def _stroke_kwargs(state: VertexState) -> dict:
         """Extract extra stroke keyword arguments from state."""
         kwargs: dict = {}
-        if hasattr(state, "stroke_linecap") and state.stroke_linecap is not None:
-            kwargs["stroke_linecap"] = state.stroke_linecap
+        linecap = getattr(state, "stroke_linecap", None)  # only some shapes have one
+        if linecap is not None:
+            kwargs["stroke_linecap"] = linecap
         if getattr(state, "non_scaling_stroke", False):
             kwargs["vector_effect"] = "non-scaling-stroke"
         return kwargs

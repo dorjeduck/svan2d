@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from svan2d.primitive.state.arc import ArcState
 
 
-class ArcRenderer(Renderer):
+class ArcRenderer(Renderer["ArcState"]):
 
     def _render_core(
         self, state: ArcState, drawing: dw.Drawing | None = None

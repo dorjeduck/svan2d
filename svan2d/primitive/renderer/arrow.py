@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from svan2d.primitive.state.arrow import ArrowState
 
 
-class ArrowRenderer(Renderer):
+class ArrowRenderer(Renderer["ArrowState"]):
     """Renderer for arrow elements."""
 
     def _render_core(

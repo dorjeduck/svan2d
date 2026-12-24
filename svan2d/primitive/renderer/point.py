@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from ..state.point import PointState
 
 
-class PointRenderer(Renderer):
+class PointRenderer(Renderer["PointState"]):
     """Renderer for PointState that produces no visual output
 
     PointState represents a collapsed/degenerate shape used for explicit

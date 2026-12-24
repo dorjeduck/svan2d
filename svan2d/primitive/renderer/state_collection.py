@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from ..state.state_collection import StateCollectionState
 
 
-class StateCollectionRenderer(Renderer):
+class StateCollectionRenderer(Renderer["StateCollectionState"]):
     """Renders a collection of shapes as independent visible elements
 
     Each shape in the collection is rendered using its own renderer

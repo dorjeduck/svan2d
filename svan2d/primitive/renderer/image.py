@@ -38,7 +38,7 @@ if TYPE_CHECKING:
     from ..state.image import ImageState
 
 
-class ImageRenderer(Renderer):
+class ImageRenderer(Renderer["ImageState"]):
     """Renderer class for rendering image elements"""
 
     def _apply_random_transforms(
@@ -213,18 +213,18 @@ class ImageRenderer(Renderer):
         try:
             import mimetypes
 
-            from_bytes = state.data is not None
-            source_label = "<in-memory>" if from_bytes else state.href
+            data = state.data
+            source_label = "<in-memory>" if data is not None else state.href
 
-            if from_bytes:
+            if data is not None:
                 default_mime = state.mime_type or "image/png"
             else:
                 guessed, _ = mimetypes.guess_type(state.href)
                 default_mime = guessed or "image/png"
 
             def _open_pil() -> Image.Image:
-                if from_bytes:
-                    return Image.open(io.BytesIO(state.data))
+                if data is not None:
+                    return Image.open(io.BytesIO(data))
                 return Image.open(state.href)
 
             # Get original image dimensions first
@@ -260,15 +260,15 @@ class ImageRenderer(Renderer):
                         f"Failed to apply random crop to {source_label}: {e}"
                     )
                     # Fall back to embedding the unmodified bytes
-                    if from_bytes:
-                        image_data = state.data
+                    if data is not None:
+                        image_data = data
                     else:
                         with open(state.href, "rb") as image_file:
                             image_data = image_file.read()
                     mime_type = default_mime
             else:
-                if from_bytes:
-                    image_data = state.data
+                if data is not None:
+                    image_data = data
                 else:
                     with open(state.href, "rb") as image_file:
                         image_data = image_file.read()

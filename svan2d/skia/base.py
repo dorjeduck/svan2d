@@ -7,7 +7,7 @@ import math
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING, Callable, Generic, TypeVar
 
 import skia
 
@@ -19,6 +19,10 @@ if TYPE_CHECKING:
     from svan2d.core.color import Color
     from svan2d.primitive.state.base import State
     from svan2d.transition.scene.base import RenderContext, SceneTransition
+
+
+StateT = TypeVar("StateT", bound="State")
+TransitionT = TypeVar("TransitionT", bound="SceneTransition")
 
 
 class SkiaUnsupported(Exception):
@@ -182,7 +186,7 @@ def skia_color(color: "Color", opacity: float = 1.0) -> int:
     return skia.ColorSetARGB(a, color.r, color.g, color.b)
 
 
-class SkiaRenderer(ABC):
+class SkiaRenderer(ABC, Generic[StateT]):
     """Abstract base for Skia renderers — the canvas analogue of Renderer.
 
     Subclasses implement draw_core(canvas, state, ctx) drawing the geometry in
@@ -190,7 +194,7 @@ class SkiaRenderer(ABC):
     drawsvg renderer's _render_core. The base draw() applies transform + opacity.
     """
 
-    def draw(self, canvas: skia.Canvas, state: "State", ctx: SkiaContext) -> None:
+    def draw(self, canvas: skia.Canvas, state: StateT, ctx: SkiaContext) -> None:
         """Apply transform + opacity, then draw the geometry, clipped, masked
         and filtered.
 
@@ -246,7 +250,7 @@ class SkiaRenderer(ABC):
             canvas.scale(1.0, -1.0)
 
     @abstractmethod
-    def draw_core(self, canvas: skia.Canvas, state: "State", ctx: SkiaContext) -> None:
+    def draw_core(self, canvas: skia.Canvas, state: StateT, ctx: SkiaContext) -> None:
         """Draw the geometry in local coordinates (no transform/opacity)."""
 
     # ---- fill/stroke helpers (mirror Renderer._set_fill_and_stroke_kwargs) ----
@@ -297,7 +301,7 @@ class SkiaRenderer(ABC):
         return paint
 
 
-class SkiaSceneTransition(ABC):
+class SkiaSceneTransition(ABC, Generic[TransitionT]):
     """Abstract base for a scene transition's Skia version — the canvas
     analogue of SceneTransition.composite.
 
@@ -311,7 +315,7 @@ class SkiaSceneTransition(ABC):
     def draw(
         self,
         canvas: skia.Canvas,
-        transition: "SceneTransition",
+        transition: TransitionT,
         scene_out,
         scene_in,
         draw_out: "Callable[[], None]",

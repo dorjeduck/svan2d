@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 
 
-class RingRenderer(Renderer):
+class RingRenderer(Renderer["RingState"]):
     """Renderer for ring elements using SVG primitives
 
     Uses evenodd fill-rule with SVG arcs for clean, high-quality rendering.

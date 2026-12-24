@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import skia
 
 from svan2d.skia.base import SkiaSceneTransition
 from svan2d.transition.scene.skia._common import clipped_to, draw_background
 
+if TYPE_CHECKING:
+    from svan2d.transition.scene.wipe import Wipe
 
-class WipeSkia(SkiaSceneTransition):
-    def draw(self, canvas, transition, scene_out, scene_in, draw_out, draw_in, progress, ctx) -> None:
+
+class WipeSkia(SkiaSceneTransition["Wipe"]):
+    def draw(self, canvas, transition: "Wipe", scene_out, scene_in, draw_out, draw_in, progress, ctx) -> None:
         bg_x, bg_y, width, height = transition._get_background_rect(ctx)
         draw_background(
             canvas,

@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 from svan2d.core.point2d import Point2D, Points2D
 
 
-class PolyRingRenderer(Renderer):
+class PolyRingRenderer(Renderer["PolyRingState"]):
     """Renderer for polygon ring elements using SVG primitives
 
     Uses evenodd fill-rule with SVG paths for clean, high-quality rendering.

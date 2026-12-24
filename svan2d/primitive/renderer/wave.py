@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from ..state.wave import WaveState
 
 
-class WaveRenderer(Renderer):
+class WaveRenderer(Renderer["WaveState"]):
     """Renders wave shapes as SVG paths"""
 
     def _render_core(self, state: "WaveState", drawing=None) -> dw.Group:

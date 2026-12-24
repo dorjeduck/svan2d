@@ -181,6 +181,36 @@ class FontGlyphs:
         Returns:
             StateCollectionState containing one GlyphState per disconnected component
         """
+        glyphs = self._glyph_states(
+            char,
+            num_vertices=num_vertices,
+            height=height,
+            scale=scale,
+            pos=pos,
+            fill_color=fill_color,
+            stroke_color=stroke_color,
+            stroke_width=stroke_width,
+            center=_center,
+            cursor_x=_cursor_x,
+        )
+        return StateCollectionState(states=[*glyphs])
+
+    def _glyph_states(
+        self,
+        char: str,
+        *,
+        num_vertices: int | None = None,
+        height: float | None = None,
+        scale: float | None = None,
+        pos: Point2D | None = None,
+        fill_color: Color | None = None,
+        stroke_color: Color | None = None,
+        stroke_width: float = 0.0,
+        center: bool = True,
+        cursor_x: float = 0.0,
+    ) -> list[GlyphState]:
+        """One GlyphState per disconnected component of a character; the
+        arguments are those of get_state()."""
         if len(char) != 1:
             raise ValueError(f"Expected single character, got '{char}'")
 
@@ -217,7 +247,7 @@ class FontGlyphs:
         for contours in contours_list:
             # Transform contours (scale and center/position, but NOT pos offset)
             transformed = _transform_contours(
-                contours, resolved_scale, center=_center, cursor_x=_cursor_x
+                contours, resolved_scale, center=center, cursor_x=cursor_x
             )
 
             state = GlyphState(
@@ -230,7 +260,7 @@ class FontGlyphs:
             )
             states.append(state)
 
-        return StateCollectionState(states=states)
+        return states
 
     def get_advance_width(self, char: str) -> float:
         """Get the advance width for a character in font units."""
@@ -357,18 +387,18 @@ class FontGlyphs:
                 cursor_x += char_widths[i]
                 continue
 
-            char_state = self.get_state(
-                char=char,
+            glyphs = self._glyph_states(
+                char,
                 num_vertices=num_vertices,
                 scale=resolved_scale,
                 pos=Point2D(0, 0),
                 fill_color=fill_color,
                 stroke_color=stroke_color,
                 stroke_width=stroke_width,
-                _center=False,  # Text layout mode
-                _cursor_x=cursor_x,
+                center=False,  # Text layout mode
+                cursor_x=cursor_x,
             )
-            all_glyph_states.extend(char_state.states)
+            all_glyph_states.extend(glyphs)
 
             cursor_x += char_widths[i]
 
@@ -378,7 +408,7 @@ class FontGlyphs:
         # Calculate word bounding box for centering
         all_vertices = []
         for state in all_glyph_states:
-            contours = state._contours
+            contours = state._generate_contours()
             all_vertices.extend(contours.outer.vertices)
             if contours.has_holes:
                 for hole in contours.holes:
@@ -400,7 +430,7 @@ class FontGlyphs:
         # This ensures each glyph has a unique pos (required for M→N morphing deduplication)
         final_states = []
         for state in all_glyph_states:
-            contours = state._contours
+            contours = state._generate_contours()
 
             # Calculate this glyph's centroid
             glyph_centroid = contours.centroid()
@@ -487,19 +517,19 @@ class FontGlyphs:
                 cursor_x += char_widths[i]
                 continue
 
-            char_state = self.get_state(
-                char=char,
+            glyphs = self._glyph_states(
+                char,
                 num_vertices=num_vertices,
                 scale=resolved_scale,
                 pos=Point2D(0, 0),
                 fill_color=fill_color,
                 stroke_color=stroke_color,
                 stroke_width=stroke_width,
-                _center=False,
-                _cursor_x=cursor_x,
+                center=False,
+                cursor_x=cursor_x,
             )
-            char_glyph_groups.append(list(char_state.states))
-            all_glyph_states.extend(char_state.states)
+            char_glyph_groups.append(glyphs)
+            all_glyph_states.extend(glyphs)
 
             cursor_x += char_widths[i]
 
@@ -509,7 +539,7 @@ class FontGlyphs:
         # Calculate word bounding box for centering
         all_vertices = []
         for state in all_glyph_states:
-            contours = state._contours
+            contours = state._generate_contours()
             all_vertices.extend(contours.outer.vertices)
             if contours.has_holes:
                 for hole in contours.holes:
@@ -530,7 +560,7 @@ class FontGlyphs:
         # Build a lookup from id -> final state
         final_state_by_id: dict[int, GlyphState] = {}
         for state in all_glyph_states:
-            contours = state._contours
+            contours = state._generate_contours()
             glyph_centroid = contours.centroid()
 
             centered_contours = _offset_contours(
@@ -550,8 +580,9 @@ class FontGlyphs:
         # Group final states back into per-character StateCollectionStates
         result = []
         for group in char_glyph_groups:
-            group_states = [final_state_by_id[id(s)] for s in group]
-            result.append(StateCollectionState(states=group_states))
+            result.append(
+                StateCollectionState(states=[final_state_by_id[id(s)] for s in group])
+            )
 
         return result
 

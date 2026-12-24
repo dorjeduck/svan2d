@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 
 
-class RectangleRenderer(Renderer):
+class RectangleRenderer(Renderer["RectangleState"]):
     """Renderer class for rendering rectangle elements"""
 
     def _render_core(

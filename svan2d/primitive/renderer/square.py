@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 
 
-class SquareRenderer(Renderer):
+class SquareRenderer(Renderer["SquareState"]):
     """Renderer for square elements."""
 
     def _render_core(

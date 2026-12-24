@@ -2,17 +2,21 @@
 
 from __future__ import annotations
 
+from typing import TypeVar
+
 import skia
 
 from svan2d.primitive.renderer.skia._common import draw_line
 from svan2d.primitive.state.text import TextState
 from svan2d.skia.base import SkiaContext, SkiaRenderer, smooth_font
 
+TextStateT = TypeVar("TextStateT", bound=TextState)
 
-class TextSkiaRenderer(SkiaRenderer):
+
+class TextSkiaRenderer(SkiaRenderer[TextStateT]):
     """Mirror of TextRenderer: system-font text with anchor/baseline/spacing."""
 
-    def draw_core(self, canvas, state: TextState, ctx: SkiaContext) -> None:
+    def draw_core(self, canvas, state: TextStateT, ctx: SkiaContext) -> None:
         # Fill first and stroke on top, the order SVG paints a <text> in.
         paints = [p for p in (self.fill_paint(state), self.stroke_paint(state)) if p is not None]
         if not paints:

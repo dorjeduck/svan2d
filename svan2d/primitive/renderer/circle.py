@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from ..state.circle import CircleState
 
 
-class CircleRenderer(Renderer):
+class CircleRenderer(Renderer["CircleState"]):
     """Renderer class for rendering circle elements"""
 
     def _render_core(

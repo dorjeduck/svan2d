@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 from svan2d.core.point2d import Point2D
 
 
-class AstroidRenderer(Renderer):
+class AstroidRenderer(Renderer["AstroidState"]):
     """Renderer for astroid elements using SVG primitives
 
     Renders an astroid - a star-like shape with pointed cusps connected

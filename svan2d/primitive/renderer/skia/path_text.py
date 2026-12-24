@@ -20,7 +20,7 @@ from svan2d.primitive.state.path_text import PathTextState
 from svan2d.skia.base import SkiaContext, SkiaRenderer, smooth_font
 
 
-class PathTextSkiaRenderer(SkiaRenderer):
+class PathTextSkiaRenderer(SkiaRenderer["PathTextState"]):
     """Mirror of PathTextRenderer: system-font glyphs placed along state.data."""
 
     def draw_core(self, canvas, state: PathTextState, ctx: SkiaContext) -> None:

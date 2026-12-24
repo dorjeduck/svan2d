@@ -8,7 +8,7 @@ from svan2d.primitive.state.ellipse import EllipseState
 from svan2d.skia.base import SkiaContext, SkiaRenderer
 
 
-class EllipseSkiaRenderer(SkiaRenderer):
+class EllipseSkiaRenderer(SkiaRenderer["EllipseState"]):
     """Mirror of EllipseRenderer: ellipse centered at origin, rx/ry."""
 
     def draw_core(self, canvas, state: EllipseState, ctx: SkiaContext) -> None:

@@ -25,7 +25,7 @@ def _text_path_id(path_string: str) -> str:
     return f"text_path_{blake2b(path_string.encode(), digest_size=8).hexdigest()}"
 
 
-class PathTextRenderer(Renderer):
+class PathTextRenderer(Renderer["PathTextState"]):
     """Renderer for text that follows any SVG path, with smooth path morphing support."""
 
     def __init__(self) -> None:

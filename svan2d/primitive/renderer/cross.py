@@ -10,7 +10,7 @@ if TYPE_CHECKING:
     from ..state.cross import CrossState
 
 
-class CrossRenderer(Renderer):
+class CrossRenderer(Renderer["CrossState"]):
     """Renderer class for rendering cross elements"""
 
     def _render_core(

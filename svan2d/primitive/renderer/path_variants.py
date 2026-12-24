@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from ..state.path_variants import PathVariantsState
 
 
-class PathVariantsRenderer(Renderer, ABC):
+class PathVariantsRenderer(Renderer["PathVariantsState"], ABC):
     """Abstract base class for renderers with multiple path variants
 
     Subclasses just need to define PATH_VARIANTS dictionary with:

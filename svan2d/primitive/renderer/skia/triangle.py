@@ -9,7 +9,7 @@ from svan2d.primitive.state.triangle import TriangleState
 from svan2d.skia.base import SkiaContext, SkiaRenderer
 
 
-class TriangleSkiaRenderer(SkiaRenderer):
+class TriangleSkiaRenderer(SkiaRenderer["TriangleState"]):
     """Mirror of TriangleRenderer: equilateral triangle pointing up.
 
     Points: top (0,-size), bottom-left (-size*sqrt3/2, size/2),

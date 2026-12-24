@@ -133,7 +133,7 @@ class AttributeTimelineResolver:
                 # Interpolate the value
                 base_state = self.keystates[0].state if self.keystates else None
                 if not base_state:
-                    return lerp(val1, val2, eased_t)
+                    return lerp(val1, val2, scalar_t(eased_t))
 
                 return self.interpolation_engine.interpolate_value(
                     base_state, base_state, field_name, val1, val2, eased_t

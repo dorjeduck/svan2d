@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 from svan2d.core.point2d import Point2D
 
 
-class SquareRingRenderer(Renderer):
+class SquareRingRenderer(Renderer["SquareRingState"]):
     """Renderer for square ring elements using SVG primitives
 
     Uses evenodd fill-rule with SVG paths for clean, high-quality rendering.

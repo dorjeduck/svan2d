@@ -30,7 +30,7 @@ def _center(shape: Shape) -> Point2D:
     return Point2D(shape.pos.x, -shape.pos.y)
 
 
-class PerforatedPrimitiveRenderer(Renderer):
+class PerforatedPrimitiveRenderer(Renderer["PerforatedVertexState"]):
     """Renderer for perforated shape elements using SVG primitives
 
     Works with all PerforatedXState classes (PerforatedCircle, PerforatedStar, etc.)
@@ -45,7 +45,7 @@ class PerforatedPrimitiveRenderer(Renderer):
     smooth transitions between different shapes.
     """
 
-    def _render_core(  # type: ignore[override]
+    def _render_core(
         self, state: "PerforatedVertexState", drawing: dw.Drawing | None = None
     ) -> dw.Group:
         """Render perforated shape using SVG path primitives with evenodd fill-rule"""

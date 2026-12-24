@@ -11,7 +11,7 @@ from svan2d.skia.base import SkiaContext, SkiaRenderer, skia_color
 from svan2d.skia.gradients import gradient_shader
 
 
-class PathBandSkiaRenderer(SkiaRenderer):
+class PathBandSkiaRenderer(SkiaRenderer["PathBandState"]):
     """One line per segment, with per-segment stroke color/gradient/opacity/width.
 
     Mirrors PathBandRenderer: per-segment values override the shared stroke, and
@@ -66,7 +66,7 @@ class PathBandSkiaRenderer(SkiaRenderer):
             if gradient is not None:
                 paint.setShader(gradient_shader(gradient))
                 paint.setAlphaf(opacity)
-            else:
+            elif color is not None:
                 paint.setColor(skia_color(color, opacity))
             paint.setStrokeCap(cap)
             paint.setStrokeJoin(join)

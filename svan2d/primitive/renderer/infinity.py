@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from ..state.infinity import InfinityState
 
 
-class InfinityRenderer(Renderer):
+class InfinityRenderer(Renderer["InfinityState"]):
     """Renders infinity symbol as SVG paths"""
 
     def _render_core(self, state: "InfinityState", drawing=None) -> dw.Group:

@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from ..state.spiral import SpiralState
 
 
-class SpiralRenderer(Renderer):
+class SpiralRenderer(Renderer["SpiralState"]):
     """Renders spiral shapes as SVG paths"""
 
     def _render_core(self, state: "SpiralState", drawing=None) -> dw.Group:

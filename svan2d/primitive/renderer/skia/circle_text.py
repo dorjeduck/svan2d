@@ -19,7 +19,7 @@ from svan2d.primitive.state.circle_text import CircleTextState
 from svan2d.skia.base import SkiaContext, SkiaRenderer, smooth_font
 
 
-class CircleTextSkiaRenderer(SkiaRenderer):
+class CircleTextSkiaRenderer(SkiaRenderer["CircleTextState"]):
     """Mirror of CircleTextRenderer: system-font glyphs placed around a circle."""
 
     def draw_core(self, canvas, state: CircleTextState, ctx: SkiaContext) -> None:

@@ -7,7 +7,7 @@ from svan2d.primitive.state.rectangle import RectangleState
 from svan2d.skia.base import SkiaContext, SkiaRenderer
 
 
-class RectangleSkiaRenderer(SkiaRenderer):
+class RectangleSkiaRenderer(SkiaRenderer["RectangleState"]):
     """Mirror of RectangleRenderer: rect centered at origin, optional corner radius."""
 
     def draw_core(self, canvas, state: RectangleState, ctx: SkiaContext) -> None:

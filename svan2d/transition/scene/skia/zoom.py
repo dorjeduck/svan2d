@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from svan2d.skia.base import SkiaSceneTransition
 from svan2d.transition.scene.skia._common import draw_background, with_opacity
 
+if TYPE_CHECKING:
+    from svan2d.transition.scene.zoom import Zoom
 
-class ZoomSkia(SkiaSceneTransition):
-    def draw(self, canvas, transition, scene_out, scene_in, draw_out, draw_in, progress, ctx) -> None:
+
+class ZoomSkia(SkiaSceneTransition["Zoom"]):
+    def draw(self, canvas, transition: "Zoom", scene_out, scene_in, draw_out, draw_in, progress, ctx) -> None:
         bg_x, bg_y, width, height = transition._get_background_rect(ctx)
         draw_background(
             canvas,

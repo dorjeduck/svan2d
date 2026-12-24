@@ -1,6 +1,6 @@
 [project]
 name = "svan2d"
-version = "0.5.0-alpha"
+version = "0.8.0-alpha"
 description = "svan2d - state-driven, SVG-based 2D vector animation engine in python"
 requires-python = ">=3.11"
 license = {text = "MIT"}

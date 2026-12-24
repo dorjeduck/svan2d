@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0-alpha] - 2026-12-24
+
 ### Added
 - `Interpolatable` in `svan2d.core`: a value type of your own derives from it and says in `blend` how two of its kind blend between keystates; different kinds switch halfway
 - `RenderSession`: keeps what is reused between frames; `to_svg` and `to_drawing` accept one

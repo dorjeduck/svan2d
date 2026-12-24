@@ -1258,7 +1258,7 @@ wheels = [
 
 [[package]]
 name = "svan2d"
-version = "0.5.0a0"
+version = "0.8.0a0"
 source = { editable = "." }
 dependencies = [
     { name = "click" },

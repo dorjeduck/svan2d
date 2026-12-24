@@ -185,7 +185,7 @@ from svan2d.vscene import (
     VSceneSequence,
 )
 
-__version__ = "0.5.0-alpha"
+__version__ = "0.8.0-alpha"
 
 __all__ = [
     # Namespace modules

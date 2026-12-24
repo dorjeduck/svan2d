@@ -1,4 +1,4 @@
-"""Perforated rectangle state - rectangle with  holes"""
+"""Perforated rectangle state - rectangle with holes"""
 
 from __future__ import annotations
 
@@ -12,22 +12,22 @@ from .base import PerforatedVertexState
 
 @dataclass(frozen=True)
 class PerforatedRectangleState(PerforatedVertexState):
-    """Rectangle with  holes
+    """Rectangle with holes
 
     A rectangular outer shape with zero or more vertex loops of arbitrary shapes.
 
     Args:
         width: Rectangle width
         height: Rectangle height
-         holes : List of Shape objects specifying hole geometry and positions
+        holes: List of Shape objects specifying hole geometry and positions
 
     Example:
         PerforatedRectangleState(
             width=200,
             height=150,
-             holes =[
-                Circle(radius=20, x=-50, y=0),
-                Circle(radius=20, x=50, y=0),
+            holes=[
+                Circle(radius=20, pos=Point2D(-50, 0)),
+                Circle(radius=20, pos=Point2D(50, 0)),
             ],
             fill_color=Color("#E74C3C"),
         )

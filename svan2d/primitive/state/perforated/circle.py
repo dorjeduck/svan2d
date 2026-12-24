@@ -1,4 +1,4 @@
-"""Perforated circle state - circle with  holes"""
+"""Perforated circle state - circle with holes"""
 
 from __future__ import annotations
 
@@ -12,20 +12,20 @@ from .base import PerforatedVertexState
 
 @dataclass(frozen=True)
 class PerforatedCircleState(PerforatedVertexState):
-    """Circle with  holes
+    """Circle with holes
 
     A circular outer shape with zero or more vertex loops of arbitrary shapes.
 
     Args:
         radius: Circle radius
-         holes : List of Shape objects specifying hole geometry and positions
+        holes: List of Shape objects specifying hole geometry and positions
 
     Example:
         PerforatedCircleState(
             radius=100,
-             holes =[
-                Circle(radius=20, x=-30, y=0),
-                Star(outer_radius=15, inner_radius=7, num_points=5, x=30, y=0),
+            holes=[
+                Circle(radius=20, pos=Point2D(-30, 0)),
+                Star(outer_radius=15, inner_radius=7, num_points=5, pos=Point2D(30, 0)),
             ],
             fill_color=Color("#4ECDC4"),
         )

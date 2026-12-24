@@ -1,4 +1,4 @@
-"""Perforated triangle state - triangle with  holes"""
+"""Perforated triangle state - triangle with holes"""
 
 from __future__ import annotations
 
@@ -12,18 +12,18 @@ from .base import PerforatedVertexState
 
 @dataclass(frozen=True)
 class PerforatedTriangleState(PerforatedVertexState):
-    """Triangle with  holes
+    """Triangle with holes
 
     A triangular outer shape with zero or more vertex loops of arbitrary shapes.
 
     Args:
         size: Size of the triangle (distance from center to vertices)
-         holes : List of Shape objects specifying hole geometry and positions
+        holes: List of Shape objects specifying hole geometry and positions
 
     Example:
         PerforatedTriangleState(
             size=100,
-             holes =[Circle(radius=20, x=0, y=10)],
+            holes=[Circle(radius=20, pos=Point2D(0, 10))],
             fill_color=Color("#2ECC71"),
         )
     """

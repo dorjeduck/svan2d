@@ -1,4 +1,4 @@
-"""Perforated polygon state - regular polygon with  holes"""
+"""Perforated polygon state - regular polygon with holes"""
 
 from __future__ import annotations
 
@@ -12,20 +12,20 @@ from .base import PerforatedVertexState
 
 @dataclass(frozen=True)
 class PerforatedPolygonState(PerforatedVertexState):
-    """Regular polygon with  holes
+    """Regular polygon with holes
 
     A regular polygon outer shape with zero or more vertex loops of arbitrary shapes.
 
     Args:
         num_sides: Number of sides (3 = triangle, 5 = pentagon, 6 = hexagon, etc.)
         size: Radius of circumscribed circle
-         holes : List of Shape objects specifying hole geometry and positions
+        holes: List of Shape objects specifying hole geometry and positions
 
     Example:
         PerforatedPolygonState(
             num_sides=6,
             size=100,
-             holes =[Circle(radius=30, x=0, y=0)],
+            holes=[Circle(radius=30, pos=Point2D(0, 0))],
             fill_color=Color("#3498DB"),
         )
     """

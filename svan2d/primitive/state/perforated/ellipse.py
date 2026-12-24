@@ -1,4 +1,4 @@
-"""Perforated ellipse state - ellipse with  holes"""
+"""Perforated ellipse state - ellipse with holes"""
 
 from __future__ import annotations
 
@@ -12,20 +12,23 @@ from .base import PerforatedVertexState
 
 @dataclass(frozen=True)
 class PerforatedEllipseState(PerforatedVertexState):
-    """Ellipse with  holes
+    """Ellipse with holes
 
     An elliptical outer shape with zero or more vertex loops of arbitrary shapes.
 
     Args:
         rx: Horizontal radius (semi-major axis)
         ry: Vertical radius (semi-minor axis)
-         holes : List of Shape objects specifying hole geometry and positions
+        holes: List of Shape objects specifying hole geometry and positions
 
     Example:
         PerforatedEllipseState(
             rx=120,
             ry=80,
-            holes=[Circle(radius=20, x=-40, y=0), Circle(radius=20, x=40, y=0)],
+            holes=[
+                Circle(radius=20, pos=Point2D(-40, 0)),
+                Circle(radius=20, pos=Point2D(40, 0)),
+            ],
             fill_color=Color("#9B59B6"),
         )
     """

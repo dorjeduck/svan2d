@@ -38,8 +38,8 @@ class PerforatedVertexState(VertexState):
         PerforatedCircleState(
             radius=100,
             holes=[
-                Circle(radius=20, x=-30, y=0),
-                Star(outer_radius=15, inner_radius=7, num_points=5, x=30, y=0),
+                Circle(radius=20, pos=Point2D(-30, 0)),
+                Star(outer_radius=15, inner_radius=7, num_points=5, pos=Point2D(30, 0)),
             ],
             fill_color=Color("#4ECDC4"),
             stroke_color=Color("#FFFFFF"),
@@ -262,8 +262,7 @@ class Shape(ABC):
     Visual attributes (fill, stroke, etc.) come from the parent PerforatedXState.
 
     Args:
-        x: X position relative to element center
-        y: Y position relative to element center
+        pos: Position relative to the element's center, y up (default: the center)
         rotation: Rotation in degrees (clockwise)
     """
 
@@ -298,8 +297,7 @@ class Circle(Shape):
 
     Args:
         radius: Circle radius
-        x: X position (default 0)
-        y: Y position (default 0)
+        pos: Position relative to the element's center, y up (default: the center)
         rotation: Rotation in degrees (has no visual effect for circles)
     """
 
@@ -313,8 +311,7 @@ class Ellipse(Shape):
     Args:
         rx: Horizontal radius (semi-major axis)
         ry: Vertical radius (semi-minor axis)
-        x: X position (default 0)
-        y: Y position (default 0)
+        pos: Position relative to the element's center, y up (default: the center)
         rotation: Rotation in degrees
     """
 
@@ -329,8 +326,7 @@ class Rectangle(Shape):
     Args:
         width: Rectangle width
         height: Rectangle height
-        x: X position (default 0)
-        y: Y position (default 0)
+        pos: Position relative to the element's center, y up (default: the center)
         rotation: Rotation in degrees
     """
 
@@ -344,8 +340,7 @@ class Square(Shape):
 
     Args:
         size: Square width and height
-        x: X position (default 0)
-        y: Y position (default 0)
+        pos: Position relative to the element's center, y up (default: the center)
         rotation: Rotation in degrees
     """
 
@@ -359,8 +354,7 @@ class Polygon(Shape):
     Args:
         num_sides: Number of sides (3 = triangle, 5 = pentagon, etc.)
         radius: Radius of circumscribed circle
-        x: X position (default 0)
-        y: Y position (default 0)
+        pos: Position relative to the element's center, y up (default: the center)
         rotation: Rotation in degrees
     """
 
@@ -384,8 +378,7 @@ class Star(Shape):
         num_points: Number of star points
         outer_radius: Radius of outer points
         inner_radius: Radius of inner points
-        x: X position (default 0)
-        y: Y position (default 0)
+        pos: Position relative to the element's center, y up (default: the center)
         rotation: Rotation in degrees
     """
 
@@ -413,8 +406,7 @@ class Astroid(Shape):
         radius: Radius of the astroid
         num_cusps: Number of cusps (pointed tips)
         curvature: How much the sides curve inward (0.0-1.0, where 1.0 is maximum curve)
-        x: X position (default 0)
-        y: Y position (default 0)
+        pos: Position relative to the element's center, y up (default: the center)
         rotation: Rotation in degrees
     """
 

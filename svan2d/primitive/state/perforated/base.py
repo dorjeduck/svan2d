@@ -10,7 +10,18 @@ from svan2d.core.color import Color
 from svan2d.core.point2d import Point2D
 from svan2d.primitive.registry import skia_renderer
 from svan2d.primitive.state.base_vertex import VertexState
-from svan2d.primitive.vertex import VertexContours, VertexLoop
+from svan2d.primitive.vertex import (
+    VertexAstroid,
+    VertexCircle,
+    VertexContours,
+    VertexEllipse,
+    VertexLoop,
+    VertexRectangle,
+    VertexRegularPolygon,
+    VertexSquare,
+    VertexStar,
+    rotate_vertices,
+)
 
 # ============================================================================
 # Base Perforated State Class
@@ -87,152 +98,11 @@ class PerforatedVertexState(VertexState):
         # Generate outer shape (counter-clockwise winding)
         outer = self._generate_outer_contour()
 
-        # Generate hole shapes (clockwise winding for holes)
-        holes = []
-        for hole_shape in self.holes:
-            hole_loop = self._shape_to_loop(hole_shape)
-            # Reverse for clockwise winding (creates hole in rendering)
-            holes.append(hole_loop.reverse())
+        # VertexContours winds the holes against the outer shape
+        assert self._num_vertices is not None
+        holes = [shape.outline(self._num_vertices) for shape in self.holes]
 
         return VertexContours(outer=outer, holes=holes)
-
-    def _shape_to_loop(self, shape: Shape) -> VertexLoop:
-        """Convert a Shape object to a VertexLoop
-
-        Args:
-            shape: Shape object (Circle, Ellipse, Rectangle, etc.)
-
-        Returns:
-            VertexLoop for the specified shape at specified position
-        """
-        from svan2d.primitive.vertex import (
-            VertexAstroid,
-            VertexCircle,
-            VertexEllipse,
-            VertexRectangle,
-            VertexRegularPolygon,
-            VertexSquare,
-            VertexStar,
-            VertexTriangle,
-            rotate_vertices,
-        )
-
-        # _num_vertices is guaranteed non-None after __post_init__
-        assert self._num_vertices is not None
-        num_verts = self._num_vertices
-
-        # shape.pos is guaranteed non-None after Shape.__post_init__
-        assert shape.pos is not None
-        # Vertices are in SVG coordinates (Y-down), pos is Y-up
-        center = Point2D(shape.pos.x, -shape.pos.y)
-
-        if isinstance(shape, Circle):
-            return VertexCircle(
-                center=center,
-                radius=shape.radius,
-                num_vertices=num_verts,
-            )
-
-        elif isinstance(shape, Ellipse):
-            loop = VertexEllipse(
-                center=center,
-                rx=shape.rx,
-                ry=shape.ry,
-                num_vertices=num_verts,
-            )
-            if shape.rotation != 0:
-                # Rotate around the shape's center by translating to origin, rotating, translating back
-                translated = [
-                    Point2D(v.x - center.x, v.y - center.y) for v in loop.vertices
-                ]
-                rotated = rotate_vertices(translated, shape.rotation)
-                final = [Point2D(v.x + center.x, v.y + center.y) for v in rotated]
-                return VertexLoop(final, closed=True)
-            return loop
-
-        elif isinstance(shape, Rectangle):
-            loop = VertexRectangle(
-                center=center,
-                width=shape.width,
-                height=shape.height,
-                num_vertices=num_verts,
-            )
-            if shape.rotation != 0:
-                # Rotate around the shape's center by translating to origin, rotating, translating back
-                translated = [
-                    Point2D(v.x - center.x, v.y - center.y) for v in loop.vertices
-                ]
-                rotated = rotate_vertices(translated, shape.rotation)
-                final = [Point2D(v.x + center.x, v.y + center.y) for v in rotated]
-                return VertexLoop(final, closed=True)
-            return loop
-
-        elif isinstance(shape, Square):
-            loop = VertexSquare(
-                center=center,
-                size=shape.size,
-                num_vertices=num_verts,
-            )
-            if shape.rotation != 0:
-                # Rotate around the shape's center by translating to origin, rotating, translating back
-                translated = [
-                    Point2D(v.x - center.x, v.y - center.y) for v in loop.vertices
-                ]
-                rotated = rotate_vertices(translated, shape.rotation)
-                final = [Point2D(v.x + center.x, v.y + center.y) for v in rotated]
-                return VertexLoop(final, closed=True)
-            return loop
-
-        elif isinstance(shape, Polygon):
-            return VertexRegularPolygon(
-                center=center,
-                size=shape.radius,
-                num_sides=shape.num_sides,
-                num_vertices=num_verts,
-                rotation=shape.rotation,
-            )
-
-        elif isinstance(shape, Star):
-            loop = VertexStar(
-                center=center,
-                outer_radius=shape.outer_radius,
-                inner_radius=shape.inner_radius,
-                num_points=shape.num_points,
-                num_vertices=num_verts,
-            )
-            if shape.rotation != 0:
-                # Rotate around the shape's center by translating to origin, rotating, translating back
-                translated = [
-                    Point2D(v.x - center.x, v.y - center.y) for v in loop.vertices
-                ]
-                rotated = rotate_vertices(translated, shape.rotation)
-                final = [Point2D(v.x + center.x, v.y + center.y) for v in rotated]
-                return VertexLoop(final, closed=True)
-            return loop
-
-        elif isinstance(shape, Astroid):
-            loop = VertexAstroid(
-                center=center,
-                radius=shape.radius,
-                num_cusps=shape.num_cusps,
-                curvature=shape.curvature,
-                num_vertices=num_verts,
-            )
-            if shape.rotation != 0:
-                # Rotate around the shape's center by translating to origin, rotating, translating back
-                translated = [
-                    Point2D(v.x - center.x, v.y - center.y) for v in loop.vertices
-                ]
-                rotated = rotate_vertices(translated, shape.rotation)
-                final = [Point2D(v.x + center.x, v.y + center.y) for v in rotated]
-                return VertexLoop(final, closed=True)
-            return loop
-
-        else:
-            raise ValueError(
-                f"Unsupported shape type: {type(shape).__name__}. "
-                f"Supported: Circle, Ellipse, Rectangle, Polygon, Star, Astroid"
-            )
 
     def get_renderer_class(self):
         """Get the primitive renderer for static/keystate rendering"""
@@ -261,6 +131,9 @@ class Shape(ABC):
     Shapes specify geometry and position but not visual attributes.
     Visual attributes (fill, stroke, etc.) come from the parent PerforatedXState.
 
+    A shape of your own says in _generate_outline what it looks like. It works
+    like the others then; SVG at rest is drawn from the outline as well.
+
     Args:
         pos: Position relative to the element's center, y up (default: the center)
         rotation: Rotation in degrees (clockwise)
@@ -277,6 +150,29 @@ class Shape(ABC):
     def _set_field(self, name: str, value: Any) -> None:
         """Helper to set attributes in frozen dataclass during __post_init__"""
         object.__setattr__(self, name, value)
+
+    @abstractmethod
+    def _generate_outline(self, num_vertices: int) -> VertexLoop:
+        """The outline around (0, 0), without rotation and pos
+
+        Must have exactly num_vertices vertices, the last one equal to the
+        first, in SVG coordinates (y down).
+        """
+        raise NotImplementedError
+
+    def outline(self, num_vertices: int) -> VertexLoop:
+        """The outline where the shape is: turned about its center, moved to pos"""
+        assert self.pos is not None
+        loop = self._generate_outline(num_vertices)
+        # Vertices are in SVG coordinates (Y-down), pos is Y-up
+        dx, dy = self.pos.x, -self.pos.y
+        return VertexLoop(
+            [
+                Point2D(v.x + dx, v.y + dy)
+                for v in rotate_vertices(loop.vertices, self.rotation)
+            ],
+            closed=loop.closed,
+        )
 
     @property
     def x(self) -> float:
@@ -303,6 +199,12 @@ class Circle(Shape):
 
     radius: float = 10
 
+    def _generate_outline(self, num_vertices: int) -> VertexLoop:
+        # Rotation has no visual effect: start_angle takes back what outline() turns
+        return VertexCircle(
+            radius=self.radius, num_vertices=num_vertices, start_angle=-self.rotation
+        )
+
 
 @dataclass(frozen=True)
 class Ellipse(Shape):
@@ -317,6 +219,9 @@ class Ellipse(Shape):
 
     rx: float = 10
     ry: float = 10
+
+    def _generate_outline(self, num_vertices: int) -> VertexLoop:
+        return VertexEllipse(rx=self.rx, ry=self.ry, num_vertices=num_vertices)
 
 
 @dataclass(frozen=True)
@@ -333,6 +238,11 @@ class Rectangle(Shape):
     width: float = 20
     height: float = 20
 
+    def _generate_outline(self, num_vertices: int) -> VertexLoop:
+        return VertexRectangle(
+            width=self.width, height=self.height, num_vertices=num_vertices
+        )
+
 
 @dataclass(frozen=True)
 class Square(Shape):
@@ -345,6 +255,9 @@ class Square(Shape):
     """
 
     size: float = 20
+
+    def _generate_outline(self, num_vertices: int) -> VertexLoop:
+        return VertexSquare(size=self.size, num_vertices=num_vertices)
 
 
 @dataclass(frozen=True)
@@ -368,6 +281,11 @@ class Polygon(Shape):
             raise ValueError(
                 f"Polygon must have at least 3 sides, got {self.num_sides}"
             )
+
+    def _generate_outline(self, num_vertices: int) -> VertexLoop:
+        return VertexRegularPolygon(
+            size=self.radius, num_sides=self.num_sides, num_vertices=num_vertices
+        )
 
 
 @dataclass(frozen=True)
@@ -397,6 +315,14 @@ class Star(Shape):
                 f"outer_radius ({self.outer_radius})"
             )
 
+    def _generate_outline(self, num_vertices: int) -> VertexLoop:
+        return VertexStar(
+            outer_radius=self.outer_radius,
+            inner_radius=self.inner_radius,
+            num_points=self.num_points,
+            num_vertices=num_vertices,
+        )
+
 
 @dataclass(frozen=True)
 class Astroid(Shape):
@@ -425,3 +351,11 @@ class Astroid(Shape):
             raise ValueError(
                 f"curvature must be between 0.0 and 1.0, got {self.curvature}"
             )
+
+    def _generate_outline(self, num_vertices: int) -> VertexLoop:
+        return VertexAstroid(
+            radius=self.radius,
+            num_cusps=self.num_cusps,
+            curvature=self.curvature,
+            num_vertices=num_vertices,
+        )

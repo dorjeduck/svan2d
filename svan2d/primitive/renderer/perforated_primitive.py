@@ -3,17 +3,31 @@
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING
+from functools import singledispatchmethod
 
 import drawsvg as dw
 
 from svan2d.core.color import Color
+from svan2d.core.point2d import Point2D
 
+from ..state.perforated.base import (
+    Astroid,
+    Circle,
+    Ellipse,
+    PerforatedVertexState,
+    Polygon,
+    Rectangle,
+    Shape,
+    Square,
+    Star,
+)
 from .base import Renderer
 
-if TYPE_CHECKING:
-    from ..state.perforated.base import PerforatedVertexState, Shape
-from svan2d.core.point2d import Point2D
+
+def _center(shape: Shape) -> Point2D:
+    """Where the shape is, in SVG coordinates (y down)"""
+    assert shape.pos is not None
+    return Point2D(shape.pos.x, -shape.pos.y)
 
 
 class PerforatedPrimitiveRenderer(Renderer):
@@ -111,7 +125,9 @@ class PerforatedPrimitiveRenderer(Renderer):
 
         # Draw hole shapes (counter-clockwise - creates vertex loops due to even-odd rule)
         for hole_shape in state.holes:
-            self._add_shape_to_path(fill_path, hole_shape, clockwise=False)
+            self._add_shape_to_path(
+                hole_shape, fill_path, state._num_vertices, clockwise=False
+            )
 
         group.append(fill_path)
 
@@ -127,7 +143,9 @@ class PerforatedPrimitiveRenderer(Renderer):
             and holes_fill_opacity > 0
         ):
             for hole_shape in state.holes:
-                self._add_shape_to_path(hole_stroke_path, hole_shape)
+                self._add_shape_to_path(
+                    hole_shape, hole_stroke_path, state._num_vertices
+                )
             group.append(hole_stroke_path)
 
         return group
@@ -160,107 +178,72 @@ class PerforatedPrimitiveRenderer(Renderer):
 
         path.Z()
 
-    def _add_shape_to_path(self, path: dw.Path, shape: Shape, clockwise: bool = True):
-        """Add a shape to the path by working directly with the Shape object
+    @singledispatchmethod
+    def _add_shape_to_path(
+        self,
+        shape: Shape,
+        path: dw.Path,
+        num_vertices: int,
+        clockwise: bool = True,
+    ):
+        """Add a hole shape to the path
+
+        The shapes below are drawn exactly, with arcs and curves. Any other is
+        drawn from its outline.
 
         Args:
-            path: The path to add the shape to
             shape: Shape object (Circle, Ellipse, Rectangle, etc.)
+            path: The path to add the shape to
+            num_vertices: Number of vertices of an outline
             clockwise: If True, draw clockwise; if False, draw counter-clockwise
         """
-        from ..state.perforated.base import (
-            Astroid,
-            Circle,
-            Ellipse,
-            Polygon,
-            Rectangle,
-            Square,
-            Star,
+        self._add_vertex_loop_to_path(
+            path, shape.outline(num_vertices).vertices, clockwise
         )
 
-        # shape.pos is guaranteed non-None after Shape.__post_init__
-        assert shape.pos is not None
-        # Convert user-Cartesian pos to SVG coordinates (negate y)
-        center = Point2D(shape.pos.x, -shape.pos.y)
-
-        if isinstance(shape, Circle):
-            self._add_circle(path, center, shape.radius, clockwise)
-
-        elif isinstance(shape, Ellipse):
-            self._add_ellipse(
-                path, center, shape.rx, shape.ry, shape.rotation, clockwise
-            )
-
-        elif isinstance(shape, Rectangle):
-            self._add_rectangle(
-                path,
-                center,
-                shape.width,
-                shape.height,
-                shape.rotation,
-                clockwise,
-            )
-
-        elif isinstance(shape, Square):
-            self._add_rectangle(
-                path, center, shape.size, shape.size, shape.rotation, clockwise
-            )
-
-        elif isinstance(shape, Polygon):
-            self._add_polygon(
-                path,
-                center,
-                shape.radius,
-                shape.num_sides,
-                shape.rotation,
-                clockwise,
-            )
-
-        elif isinstance(shape, Star):
-            self._add_star(
-                path,
-                center,
-                shape.outer_radius,
-                shape.inner_radius,
-                shape.num_points,
-                shape.rotation,
-                clockwise,
-            )
-
-        elif isinstance(shape, Astroid):
-            self._add_astroid(
-                path,
-                center,
-                shape.radius,
-                shape.num_cusps,
-                shape.curvature,
-                shape.rotation,
-                clockwise,
-            )
-
-        else:
-            raise ValueError(f"Unsupported shape type: {type(shape).__name__}")
-
+    @_add_shape_to_path.register(Circle)
     def _add_circle(
-        self, path: dw.Path, center: Point2D, radius: float, clockwise: bool
+        self,
+        shape: Circle,
+        path: dw.Path,
+        num_vertices: int,
+        clockwise: bool = True,
     ):
         """Add a circle to path using arc commands"""
+        center, radius = _center(shape), shape.radius
         path.M(center.x + radius, center.y)
         sweep_flag = 1 if clockwise else 0
         path.A(radius, radius, 0, 0, sweep_flag, center.x - radius, center.y)
         path.A(radius, radius, 0, 0, sweep_flag, center.x + radius, center.y)
         path.Z()
 
+    @_add_shape_to_path.register(Square)
+    def _add_square(
+        self,
+        shape: Square,
+        path: dw.Path,
+        num_vertices: int,
+        clockwise: bool = True,
+    ):
+        """Add a square to path"""
+        self._add_box(path, shape, shape.size, shape.size, clockwise)
+
+    @_add_shape_to_path.register(Rectangle)
     def _add_rectangle(
         self,
+        shape: Rectangle,
         path: dw.Path,
-        center: Point2D,
-        width: float,
-        height: float,
-        rotation: float,
-        clockwise: bool,
+        num_vertices: int,
+        clockwise: bool = True,
     ):
         """Add a rectangle to path"""
+        self._add_box(path, shape, shape.width, shape.height, clockwise)
+
+    def _add_box(
+        self, path: dw.Path, shape: Shape, width: float, height: float, clockwise: bool
+    ):
+        """Add a shape with four right angles to path"""
+        center, rotation = _center(shape), shape.rotation
         half_w, half_h = width / 2, height / 2
         corners = [
             (-half_w, -half_h),
@@ -289,42 +272,42 @@ class PerforatedPrimitiveRenderer(Renderer):
             path.L(corner[0], corner[1])
         path.Z()
 
+    @_add_shape_to_path.register(Ellipse)
     def _add_ellipse(
         self,
+        shape: Ellipse,
         path: dw.Path,
-        center: Point2D,
-        rx: float,
-        ry: float,
-        rotation: float,
-        clockwise: bool,
+        num_vertices: int,
+        clockwise: bool = True,
     ):
         """Add an ellipse to path using arc commands"""
+        center, rx, ry = _center(shape), shape.rx, shape.ry
         # From one end of the rx axis to the other and back; negate angle for
         # CCW user convention in SVG Y-down
-        angle_rad = math.radians(-rotation)
+        angle_rad = math.radians(-shape.rotation)
         dx, dy = rx * math.cos(angle_rad), rx * math.sin(angle_rad)
         sweep_flag = 1 if clockwise else 0
         path.M(center.x + dx, center.y + dy)
-        path.A(rx, ry, -rotation, 0, sweep_flag, center.x - dx, center.y - dy)
-        path.A(rx, ry, -rotation, 0, sweep_flag, center.x + dx, center.y + dy)
+        path.A(rx, ry, -shape.rotation, 0, sweep_flag, center.x - dx, center.y - dy)
+        path.A(rx, ry, -shape.rotation, 0, sweep_flag, center.x + dx, center.y + dy)
         path.Z()
 
+    @_add_shape_to_path.register(Polygon)
     def _add_polygon(
         self,
+        shape: Polygon,
         path: dw.Path,
-        center: Point2D,
-        size: float,
-        num_sides: int,
-        rotation: float,
-        clockwise: bool,
+        num_vertices: int,
+        clockwise: bool = True,
     ):
         """Add a regular polygon to path"""
+        center, num_sides = _center(shape), shape.num_sides
         corners = []
         for i in range(num_sides):
             # 0° = East, CCW positive; negate y for SVG Y-down
-            angle = math.radians(i * (360 / num_sides) - rotation)
-            x = center.x + size * math.cos(angle)
-            y = center.y + size * math.sin(angle)
+            angle = math.radians(i * (360 / num_sides) - shape.rotation)
+            x = center.x + shape.radius * math.cos(angle)
+            y = center.y + shape.radius * math.sin(angle)
             corners.append(Point2D(x, y))
 
         if not clockwise:
@@ -335,23 +318,22 @@ class PerforatedPrimitiveRenderer(Renderer):
             path.L(corner.x, corner.y)
         path.Z()
 
+    @_add_shape_to_path.register(Star)
     def _add_star(
         self,
+        shape: Star,
         path: dw.Path,
-        center: Point2D,
-        outer_radius: float,
-        inner_radius: float,
-        num_points: int,
-        rotation: float,
-        clockwise: bool,
+        num_vertices: int,
+        clockwise: bool = True,
     ):
         """Add a star to path with alternating outer and inner vertices"""
+        center, num_points = _center(shape), shape.num_points
         corners = []
         for i in range(num_points * 2):
             # 0° = East, CCW positive; negate rotation for SVG Y-down convention
-            angle = math.radians(i * (360 / (num_points * 2)) - rotation)
+            angle = math.radians(i * (360 / (num_points * 2)) - shape.rotation)
             # Alternate between outer and inner radius
-            radius = outer_radius if i % 2 == 0 else inner_radius
+            radius = shape.outer_radius if i % 2 == 0 else shape.inner_radius
             x = center.x + radius * math.cos(angle)
             y = center.y + radius * math.sin(angle)
             corners.append(Point2D(x, y))
@@ -364,24 +346,23 @@ class PerforatedPrimitiveRenderer(Renderer):
             path.L(corner.x, corner.y)
         path.Z()
 
+    @_add_shape_to_path.register(Astroid)
     def _add_astroid(
         self,
+        shape: Astroid,
         path: dw.Path,
-        center: Point2D,
-        radius: float,
-        num_cusps: int,
-        curvature: float,
-        rotation: float,
-        clockwise: bool,
+        num_vertices: int,
+        clockwise: bool = True,
     ):
         """Add an astroid to path using quadratic Bezier curves"""
+        center, num_cusps = _center(shape), shape.num_cusps
         # Calculate cusp positions (the pointed tips)
         cusps = []
         for i in range(num_cusps):
             # 0° = East, CCW positive; negate rotation for SVG Y-down convention
-            angle = math.radians(i * (360 / num_cusps) - rotation)
-            x = center.x + radius * math.cos(angle)
-            y = center.y + radius * math.sin(angle)
+            angle = math.radians(i * (360 / num_cusps) - shape.rotation)
+            x = center.x + shape.radius * math.cos(angle)
+            y = center.y + shape.radius * math.sin(angle)
             cusps.append(Point2D(x, y))
 
         if not clockwise:
@@ -400,8 +381,8 @@ class PerforatedPrimitiveRenderer(Renderer):
             mid_y = (start_cusp.y + end_cusp.y) / 2
 
             # Pull control point toward center based on curvature
-            control_x = mid_x + (center.x - mid_x) * curvature
-            control_y = mid_y + (center.y - mid_y) * curvature
+            control_x = mid_x + (center.x - mid_x) * shape.curvature
+            control_y = mid_y + (center.y - mid_y) * shape.curvature
 
             # Draw quadratic Bezier curve to next cusp
             path.Q(control_x, control_y, end_cusp.x, end_cusp.y)

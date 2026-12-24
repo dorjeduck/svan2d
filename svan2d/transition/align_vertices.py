@@ -17,7 +17,13 @@ from svan2d.config import ConfigKey, get_config
 from svan2d.primitive.state.base_vertex import VertexState
 from svan2d.primitive.vertex import VertexContours, VertexLoop
 
-from .mapping import ClusteringMapper, GreedyMapper, Mapper, SimpleMapper
+from .mapping import (
+    ClusteringMapper,
+    GreedyMapper,
+    HungarianMapper,
+    Mapper,
+    SimpleMapper,
+)
 from .vertex_alignment import (
     AlignmentContext,
     AngularAligner,
@@ -31,9 +37,12 @@ def _get_mapper_from_config() -> Mapper:
 
     Returns:
         Mapper instance configured from svan2d.toml settings
+
+    Raises:
+        ValueError: If the setting names no mapper
     """
     config = get_config()
-    strategy = config.get(ConfigKey.MORPHING_VERTEX_LOOP_MAPPER, "greedy")
+    strategy = config.get(ConfigKey.MORPHING_VERTEX_LOOP_MAPPER, "clustering")
 
     if strategy == "greedy":
         return GreedyMapper()
@@ -41,11 +50,14 @@ def _get_mapper_from_config() -> Mapper:
         max_iter = config.get(ConfigKey.MORPHING_CLUSTERING_MAX_ITERATIONS, 50)
         seed = config.get(ConfigKey.MORPHING_CLUSTERING_RANDOM_SEED, 42)
         return ClusteringMapper(max_iterations=max_iter, random_seed=seed)
+    elif strategy == "hungarian":
+        return HungarianMapper()
     elif strategy == "simple":
         return SimpleMapper()
-    else:
-        # Default to greedy for unknown strategies
-        return GreedyMapper()
+    raise ValueError(
+        f"Unknown morphing.vertex_loop_mapper {strategy!r}. "
+        "Available: clustering, greedy, hungarian, simple"
+    )
 
 
 def get_aligned_vertices(

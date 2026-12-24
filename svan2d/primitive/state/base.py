@@ -13,6 +13,15 @@ from svan2d.core.color import Color
 from svan2d.core.point2d import Point2D
 from svan2d.primitive.effect.filter import Filter
 
+# What None stands for in the common attributes
+_NONE_DEFAULTS = (
+    ("scale", 1.0),
+    ("opacity", 1.0),
+    ("rotation", 0.0),
+    ("skew_x", 0.0),
+    ("skew_y", 0.0),
+)
+
 
 @dataclass(frozen=True)
 class State(ABC):
@@ -21,8 +30,7 @@ class State(ABC):
     Contains common visual attributes that all renderers can use.
     Subclasses add renderer-specific attributes.
 
-    Default values for center scale, opacity, and rotation are read from
-    the configuration system if not explicitly provided.
+    `None` for scale, opacity, rotation or skew stands for the default.
     """
 
     pos: Point2D = Point2D(0, 0)
@@ -75,25 +83,13 @@ class State(ABC):
         return NotImplemented
 
     def __post_init__(self):
-        """Apply configuration defaults for common attributes if not explicitly set."""
-        from svan2d.config import ConfigKey, get_config
-
-        config = get_config()
-
+        """Put the default where a common attribute is None."""
         if self.pos is None:
             self._set_field("pos", Point2D(0, 0))
 
-        # (field_name, config_key, fallback_default)
-        _config_defaults = (
-            ("scale", ConfigKey.STATE_SCALE, 1.0),
-            ("opacity", ConfigKey.STATE_OPACITY, 1.0),
-            ("rotation", ConfigKey.STATE_ROTATION, 0.0),
-            ("skew_x", ConfigKey.STATE_SKEW_X, 0.0),
-            ("skew_y", ConfigKey.STATE_SKEW_Y, 0.0),
-        )
-        for field_name, config_key, default in _config_defaults:
+        for field_name, default in _NONE_DEFAULTS:
             if getattr(self, field_name) is None:
-                self._set_field(field_name, config.get(config_key, default))
+                self._set_field(field_name, default)
 
     @property
     def x(self) -> float:

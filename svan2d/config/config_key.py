@@ -8,8 +8,8 @@ class ConfigKey(str, Enum):
 
     Inherits from ``str`` for compatibility with string operations.
 
-    Sections: scene, state, state.visual, morphing,
-    playwright_server, logging, preview, devserver.
+    Sections: scene, state.visual, morphing,
+    playwright_server, resvg_server, logging, preview, devserver.
 
     Example:
         config.get(ConfigKey.SCENE_WIDTH)       # 800
@@ -22,13 +22,6 @@ class ConfigKey(str, Enum):
     SCENE_BACKGROUND_COLOR = "scene.background_color"
     SCENE_BACKGROUND_OPACITY = "scene.background_opacity"
     SCENE_ORIGIN_MODE = "scene.origin_mode"
-
-    # State base attributes
-    STATE_SCALE = "state.scale"
-    STATE_OPACITY = "state.opacity"
-    STATE_ROTATION = "state.rotation"
-    STATE_SKEW_X = "state.skew_x"
-    STATE_SKEW_Y = "state.skew_y"
 
     # State visual attributes
     STATE_VISUAL_NUM_VERTICES = "state.visual.num_vertices"

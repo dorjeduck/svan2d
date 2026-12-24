@@ -9,9 +9,9 @@ Available aligners:
 - SequentialAligner: For open ↔ open shapes (sequential with reversal detection)
 
 Distance norms:
-- AlignmentNorm.L1: Sum of distances (default, economical)
+- AlignmentNorm.L1: Sum of distances (economical)
 - AlignmentNorm.L2: Root mean square distance (balanced, statistically optimal)
-- AlignmentNorm.LINF: Maximum distance (minimax, ensures fairness)
+- AlignmentNorm.LINF: Maximum distance (minimax, ensures fairness; the configured default)
 
 Factory function:
 - get_aligner(closed1, closed2): Auto-selects appropriate aligner

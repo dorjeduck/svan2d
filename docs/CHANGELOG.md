@@ -25,12 +25,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A state without a renderer of its own is drawn by that of its nearest parent class
 - Skia reports a state that has only an SVG renderer of its own, instead of drawing it as its parent class
 - The center of an `Iris` transition is in scene units
+- An unknown `morphing.vertex_loop_mapper` raises a `ValueError` instead of becoming `greedy`; `discrete`, which never had a mapper, is no longer listed
 
 ### Removed
 - `TypeInterpolators`
 - `velement/segments.py`
 - `num_vertices` field of `PointState`
 - 14 settings that nothing read (`export.*`, state `x` and `y`, most visual defaults, `balance_clusters`, the servers' `log_level`)
+- The settings `state.scale`, `opacity`, `rotation`, `skew_x` and `skew_y`: they only counted for a state given `None`, which now stands for the built-in default
 
 ### Fixed
 - A frame depends only on the scene and the time, not on the frames rendered before it
@@ -40,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Skewed groups lean as single elements do
 - PDF pages have the size asked for, and the configured Playwright server is used
 - `ConverterType.IMAGEMAGICK` selects the ImageMagick converter
+- `morphing.vertex_loop_mapper = "hungarian"` uses the Hungarian mapper
 
 ## [0.5.0-alpha] - 2026-01-23
 

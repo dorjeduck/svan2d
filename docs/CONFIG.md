@@ -37,15 +37,6 @@ background_color = "none"
 origin_mode = "center"  # or "top-left"
 ```
 
-### `[state]`
-
-```toml
-[state]
-scale = 1.0
-opacity = 1.0
-rotation = 0.0
-```
-
 ### `[state.visual]`
 
 ```toml
@@ -57,7 +48,8 @@ num_vertices = 256
 
 ```toml
 [morphing]
-vertex_loop_mapper = "clustering"  # clustering, hungarian, greedy, discrete, simple
+vertex_loop_mapper = "clustering"  # clustering, hungarian, greedy, simple
+vertex_alignment_norm = "linf"     # l1, l2, linf
 
 [morphing.clustering]
 max_iterations = 50
@@ -68,9 +60,16 @@ random_seed = 42
 |----------|----------|
 | `clustering` | Balanced morphing (default) |
 | `hungarian` | Optimal distance (requires scipy) |
-| `greedy` | Fast, simple |
-| `discrete` | Some move, some appear/disappear |
+| `greedy` | Fast, simple; some move, some appear/disappear |
 | `simple` | All disappear, all appear |
+
+An unknown strategy raises a `ValueError`.
+
+| Norm | How vertices are matched |
+|------|--------------------------|
+| `linf` | Smallest longest way of a vertex (default) |
+| `l1` | Smallest sum of ways |
+| `l2` | Smallest root mean square of ways |
 
 ### `[playwright_server]`
 
@@ -102,10 +101,10 @@ color = "none"        # Transparent
 ## Programmatic Access
 
 ```python
-from svan2d.config import get_config, load_config, reset_config
+from svan2d.config import ConfigKey, get_config, load_config, reset_config
 
 config = get_config()
-width = config.get('scene.width')
+width = config.get(ConfigKey.SCENE_WIDTH)
 load_config('custom.toml')
 reset_config()
 ```
@@ -116,5 +115,4 @@ Code values > loaded config > project config > user config > defaults
 
 ## See Also
 
-- [HOLE_MATCHING.md](HOLE_MATCHING.md) - Morphing strategies
 - [PLAYWRIGHT_SERVER.md](PLAYWRIGHT_SERVER.md) - Render server

@@ -14,15 +14,6 @@ background_opacity = 1.0
 # Origin mode: "center" or "top-left"
 origin_mode = "center"
 
-[state]
-# Common attributes for all states
-# These are inherited by all state subclasses
-scale = 1.0
-opacity = 1.0
-rotation = 0.0
-skew_x = 0.0
-skew_y = 0.0
-
 [state.visual]
 # Vertex resolution for morphing
 # Used by: CircleState, EllipseState, StarState, PolygonState, SquareState,
@@ -36,23 +27,22 @@ num_vertices = 256
 # Options (ordered by sophistication):
 #   "clustering" - Balanced k-means clustering (default, best for visual quality)
 #   "hungarian"  - Optimal assignment (globally minimal distance, requires scipy)
-#   "greedy"     - Fast greedy nearest-centroid matching (simpler, may be unbalanced)
-#   "discrete"   - Discrete transitions (some vertex loops move, others appear/disappear)
+#   "greedy"     - Fast greedy nearest-centroid matching (surplus vertex loops appear/disappear)
 #   "simple"     - All old vertex loops disappear, all new vertex loops appear (simplest)
 vertex_loop_mapper = "clustering"
 
 # Vertex alignment distance norms
 # Controls how vertices are matched during morphing for optimal alignment
 # Options:
-#   "l1"   - Sum of distances (default, economical, minimizes total travel)
+#   "l1"   - Sum of distances (economical, minimizes total travel)
 #   "l2"   - Root mean square distance (balanced, statistically optimal, penalizes outliers)
-#   "linf" - Maximum distance (minimax, ensures fairness, no vertex travels too far)
+#   "linf" - Maximum distance (default, minimax, ensures fairness, no vertex travels too far)
 #
 #  | Norm         | Formula         | Best For                            |
 #  |--------------|-----------------|-------------------------------------|
-#  | L1 (default) | Σ distances     | Economical, minimizes total travel  |
+#  | L1           | Σ distances     | Economical, minimizes total travel  |
 #  | L2           | √(Σ distances²) | Balanced, statistically optimal     |
-#  | L∞ (linf)    | max(distances)  | Fairness, no vertex travels too far |
+#  | L∞ (default) | max(distances)  | Fairness, no vertex travels too far |
 
 # Global default for all alignment (can be overridden per-aligner below)
 vertex_alignment_norm = "linf"

@@ -5,8 +5,18 @@ from dataclasses import replace
 import pytest
 
 from svan2d.config import ConfigKey, get_config, reset_config
-from svan2d.primitive.state import CircleState, TextState
-from svan2d.transition.align_vertices import _get_mapper_from_config
+from svan2d.core import Point2D
+from svan2d.primitive.state import (
+    CircleState,
+    PerforatedCircleState,
+    PerforatedSquareState,
+    TextState,
+)
+from svan2d.primitive.state.perforated import Circle
+from svan2d.transition.align_vertices import (
+    _get_mapper_from_config,
+    get_aligned_vertices,
+)
 from svan2d.transition.mapping import (
     ClusteringMapper,
     GreedyMapper,
@@ -57,6 +67,26 @@ def test_default_alignment_norm():
     mixed = get_aligner(True, False)
     assert isinstance(closed, AngularAligner) and closed.norm == "linf"
     assert isinstance(mixed, EuclideanAligner) and mixed.norm == "linf"
+
+
+@pytest.mark.parametrize("norm", ["l1", "l2", "linf"])
+def test_holes_are_lined_up_with_the_configured_norm(config, monkeypatch, norm):
+    config.set(ConfigKey.MORPHING_VERTEX_ALIGNMENT_NORM, norm)
+    config.set(ConfigKey.MORPHING_ANGULAR_ALIGNMENT_NORM, norm)
+    used = []
+    align = AngularAligner.align
+
+    def recording(self, *args, **kwargs):
+        used.append(self.norm)
+        return align(self, *args, **kwargs)
+
+    monkeypatch.setattr(AngularAligner, "align", recording)
+    hole = Circle(radius=5, pos=Point2D(10, 0))
+    get_aligned_vertices(
+        PerforatedCircleState(radius=40, holes=[hole]),
+        PerforatedSquareState(size=60, holes=[hole]),
+    )
+    assert used == [norm, norm]  # the outline and the hole
 
 
 @pytest.mark.parametrize("make", [CircleState, TextState])

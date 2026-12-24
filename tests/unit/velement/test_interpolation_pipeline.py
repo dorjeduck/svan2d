@@ -1,6 +1,6 @@
 """Tests for the interpolation pipeline — caching, custom functions, easing priority,
 attribute keystates, dual-state keystates, skip-identical optimization, and
-the changed-fields cache."""
+the prepared transition of each segment."""
 
 from dataclasses import replace
 
@@ -14,6 +14,7 @@ from svan2d.core.point2d import Point2D
 from svan2d.transition import easing
 from svan2d.transition.easing_resolver import EasingResolver
 from svan2d.transition.interpolation_engine import InterpolationEngine
+from svan2d.transition.state_transition import StateTransition
 from svan2d.velement import VElement
 from svan2d.velement.transition import TransitionConfig
 
@@ -29,44 +30,45 @@ def engine():
 
 
 # ---------------------------------------------------------------------------
-# 1. Changed-fields cache
+# 1. One transition per segment
 # ---------------------------------------------------------------------------
 
 @pytest.mark.unit
-class TestChangedFieldsCache:
-    """Verify that the per-segment changed-fields cache works correctly."""
+class TestSegmentTransitions:
+    """Verify that each segment prepares its transition once."""
 
-    def test_cache_populated_after_first_frame(self):
-        """Cache should contain an entry for segment 0 after the first frame."""
+    @staticmethod
+    def changed(elem, segment):
+        """The fields that the transition of a segment works on."""
+        transition = elem._timeline.interpolator._transitions[segment]
+        return {change.name for change in transition._changes}
+
+    def test_only_fields_that_differ_are_worked_on(self):
+        """A field with equal values at both ends takes no part."""
         s1 = CircleState(pos=Point2D(0, 0), radius=50)
         s2 = CircleState(pos=Point2D(100, 0), radius=50)
         elem = VElement().keystate(s1, at=0.0).keystate(s2, at=1.0)
 
         elem.get_frame(0.5)
 
-        cache = elem._timeline.interpolator._changed_fields_cache
-        assert 0 in cache
-        changed_names, field_values = cache[0]
-        assert "pos" in changed_names
-        # radius is the same → must NOT appear in changed set
-        assert "radius" not in changed_names
+        assert self.changed(elem, 0) == {"pos"}
 
-    def test_cache_reused_across_frames(self):
-        """Second call should reuse the same cache object (no recomputation)."""
+    def test_transition_reused_across_frames(self):
+        """The second frame should use the transition of the first."""
         s1 = CircleState(pos=Point2D(0, 0), radius=50)
         s2 = CircleState(pos=Point2D(100, 0), radius=100)
         elem = VElement().keystate(s1, at=0.0).keystate(s2, at=1.0)
 
         elem.get_frame(0.3)
-        cache_after_first = elem._timeline.interpolator._changed_fields_cache[0]
+        after_first = elem._timeline.interpolator._transitions[0]
 
         elem.get_frame(0.7)
-        cache_after_second = elem._timeline.interpolator._changed_fields_cache[0]
+        after_second = elem._timeline.interpolator._transitions[0]
 
-        assert cache_after_first is cache_after_second
+        assert after_first is after_second
 
-    def test_multi_segment_independent_caches(self):
-        """Each segment should have its own cache entry."""
+    def test_segments_have_their_own_transitions(self):
+        """Each segment works on the fields that differ within it."""
         s1 = CircleState(pos=Point2D(0, 0), radius=50)
         s2 = CircleState(pos=Point2D(100, 0), radius=50)
         s3 = CircleState(pos=Point2D(100, 0), radius=100)
@@ -80,16 +82,8 @@ class TestChangedFieldsCache:
         elem.get_frame(0.25)  # segment 0
         elem.get_frame(0.75)  # segment 1
 
-        cache = elem._timeline.interpolator._changed_fields_cache
-        assert 0 in cache and 1 in cache
-
-        # Segment 0: only pos changes
-        assert "pos" in cache[0][0]
-        assert "radius" not in cache[0][0]
-
-        # Segment 1: only radius changes
-        assert "radius" in cache[1][0]
-        assert "pos" not in cache[1][0]
+        assert self.changed(elem, 0) == {"pos"}
+        assert self.changed(elem, 1) == {"radius"}
 
 
 # ---------------------------------------------------------------------------
@@ -300,12 +294,7 @@ class TestCustomInterpolationFunctions:
         def custom_radius(v1, v2, t):
             return 42.0
 
-        result = engine.create_eased_state(
-            s1, s2, t=0.5,
-            segment_easing_overrides=None,
-            attribute_keystates_fields=set(),
-            segment_interpolation_config={"radius": custom_radius},
-        )
+        result = StateTransition(engine, s1, s2, interpolation_dict={"radius": custom_radius}).at(0.5)
 
         assert result.radius == pytest.approx(42.0)
 
@@ -340,12 +329,7 @@ class TestCustomInterpolationFunctions:
             call_log.append((c1, c2, t))
             return Color("#00FF00")
 
-        result = engine.create_eased_state(
-            s1, s2, t=0.5,
-            segment_easing_overrides=None,
-            attribute_keystates_fields=set(),
-            segment_interpolation_config={"fill_color": custom_color},
-        )
+        result = StateTransition(engine, s1, s2, interpolation_dict={"fill_color": custom_color}).at(0.5)
 
         assert len(call_log) == 1
         assert result.fill_color.g == pytest.approx(255)
@@ -637,24 +621,16 @@ class TestSkipIdenticalOptimization:
         s1 = CircleState(pos=Point2D(0, 0), radius=50, opacity=0.8)
         s2 = CircleState(pos=Point2D(100, 0), radius=50, opacity=0.8)
 
-        changed, field_values = InterpolationEngine.compute_changed_fields(
-            s1, s2, attribute_keystates_fields=set()
-        )
+        changes = StateTransition(engine, s1, s2)._changes
 
-        assert "pos" in changed
-        assert "radius" not in changed
-        assert "opacity" not in changed
+        assert [change.name for change in changes] == ["pos"]
 
     def test_result_correct_when_only_some_fields_change(self, engine):
         """When only some fields change, unchanged fields should retain their values."""
         s1 = CircleState(pos=Point2D(0, 0), radius=50, opacity=0.5)
         s2 = CircleState(pos=Point2D(100, 0), radius=50, opacity=0.5)
 
-        result = engine.create_eased_state(
-            s1, s2, t=0.5,
-            segment_easing_overrides=None,
-            attribute_keystates_fields=set(),
-        )
+        result = StateTransition(engine, s1, s2).at(0.5)
 
         assert result.pos.x == pytest.approx(50)
         assert result.radius == 50
@@ -937,12 +913,7 @@ class TestStateInterpolation:
         def my_interp(start, end, t):
             return replace(start, radius=77)
 
-        result = engine.create_eased_state(
-            s1, s2, t=0.5,
-            segment_easing_overrides=None,
-            attribute_keystates_fields=set(),
-            state_interpolation=my_interp,
-        )
+        result = StateTransition(engine, s1, s2, state_interpolation=my_interp).at(0.5)
 
         assert result.radius == pytest.approx(77)
         # pos should be from start (since my_interp returns modified start)

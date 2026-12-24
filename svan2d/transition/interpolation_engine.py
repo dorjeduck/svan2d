@@ -1,8 +1,8 @@
 """State and value interpolation engine"""
 
 import logging
-from dataclasses import fields, replace
-from typing import Any, Callable, Iterator
+from dataclasses import replace
+from typing import Any, Callable
 
 from svan2d.core.interpolatable import Interpolatable
 from svan2d.core.point2d import Point2D
@@ -10,39 +10,32 @@ from svan2d.core.scalar_functions import angle, lerp, step
 from svan2d.path import SVGPath
 from svan2d.primitive.state.base import State
 from svan2d.primitive.vertex.vertex_contours import VertexContours
-from svan2d.transition.interpolators import (
-    NestedStateInterpolator,
-    VertexContoursInterpolator,
-)
+from svan2d.transition.easing_resolver import EasedT, scalar_t
+from svan2d.transition.interpolators import VertexContoursInterpolator
 from svan2d.transition.path_morpher import PathMorpher
-from svan2d.transition.state_list_interpolator import (
-    StateListInterpolator,
-    _normalize_to_state_list,
-)
+from svan2d.transition.state_transition import StateListTransition, StateTransition
 
 logger = logging.getLogger(__name__)
 
-
-# Type alias for easing result - can be scalar (normal) or tuple (2D easing)
-EasedT = float | tuple[float, float]
 
 # Sentinel for "this helper didn't handle the value"
 _NOT_HANDLED = object()
 
 
-def _scalar_t(eased_t: EasedT) -> float:
-    """Extract scalar t value from EasedT.
-
-    For 2D easing (tuple), uses the average of both components.
-    For scalar easing, returns the value directly.
-    """
-    if isinstance(eased_t, tuple):
-        return (eased_t[0] + eased_t[1]) / 2
-    return eased_t
+def _as_states(value: Any) -> list[State] | None:
+    """The states of a field that takes a list, one state or None; None if it
+    holds something else."""
+    if value is None:
+        return []
+    if isinstance(value, State):
+        return [value]
+    if isinstance(value, list) and all(isinstance(item, State) for item in value):
+        return value
+    return None
 
 
 class InterpolationEngine:
-    """Handles interpolation of states and individual values."""
+    """Handles interpolation of single values, and knows the way between states."""
 
     def __init__(self, easing_resolver):
         """
@@ -54,227 +47,8 @@ class InterpolationEngine:
         self.easing_resolver = easing_resolver
 
         # Specialized interpolators
-        self._shape_list_interpolator = StateListInterpolator(self)
         self._vertex_contours_interpolator = VertexContoursInterpolator()
-        self._state_interpolator = NestedStateInterpolator(self)
         self._path_morpher = PathMorpher()
-
-    @staticmethod
-    def compute_changed_fields(
-        start_state: State,
-        end_state: State,
-        attribute_keystates_fields: set,
-    ) -> tuple[set, dict[str, tuple[Any, Any]]]:
-        """Pre-compute which fields differ between two states.
-
-        Returns:
-            Tuple of (set of changed field names, dict of field_name -> (start_val, end_val))
-        """
-        changed = set()
-        field_values = {}
-        non_interp = start_state.NON_INTERPOLATABLE_FIELDS
-
-        for field in fields(start_state):
-            field_name = field.name
-
-            # Cache marker — never participates in interpolation; final value is
-            # forced by create_eased_state.
-            if field_name == "is_final":
-                continue
-
-            # Skip attributes managed by attribute_keystates
-            if field_name in attribute_keystates_fields:
-                continue
-
-            # Non-interpolatable fields always need processing (step function)
-            if field_name in non_interp:
-                start_val = getattr(start_state, field_name)
-                end_val = getattr(end_state, field_name, start_val)
-                if start_val != end_val:
-                    changed.add(field_name)
-                    field_values[field_name] = (start_val, end_val)
-                continue
-
-            start_val = getattr(start_state, field_name)
-            if not hasattr(end_state, field_name):
-                continue
-
-            end_val = getattr(end_state, field_name)
-
-            # Only track fields that actually differ
-            if start_val != end_val:
-                changed.add(field_name)
-                field_values[field_name] = (start_val, end_val)
-
-        return changed, field_values
-
-    @staticmethod
-    def _extract_morphing_config(
-        morphing_config: Any | None,
-    ) -> tuple[Any | None, Any | None]:
-        """Unpack mapper and vertex_aligner from morphing config."""
-        if morphing_config is None:
-            return None, None
-        if hasattr(morphing_config, "mapper"):
-            return morphing_config.mapper, morphing_config.vertex_aligner
-        if isinstance(morphing_config, dict):
-            return morphing_config.get("mapper"), morphing_config.get("vertex_aligner")
-        return None, None
-
-    @staticmethod
-    def _iter_fields_to_interpolate(
-        start_state: State,
-        end_state: State,
-        attribute_keystates_fields: set,
-        segment_interpolation_config: dict[str, Callable] | None,
-        changed_fields: tuple[set, dict[str, tuple[Any, Any]]] | None,
-    ) -> Iterator[tuple[str, Any, Any]]:
-        """Yield (field_name, start_value, end_value) for fields that need interpolation.
-
-        Handles both the fast path (pre-computed changed_fields) and the fallback
-        path (iterate all dataclass fields).
-        """
-        if changed_fields is not None:
-            # Fast path: only process changed fields + custom interpolation fields
-            changed_names, field_values = changed_fields
-
-            fields_to_process = set(changed_names)
-            if segment_interpolation_config is not None:
-                fields_to_process |= set(segment_interpolation_config.keys())
-
-            for field_name in fields_to_process:
-                if field_name in field_values:
-                    start_value, end_value = field_values[field_name]
-                else:
-                    # Field has custom interpolation function but equal values
-                    start_value = getattr(start_state, field_name)
-                    if not hasattr(end_state, field_name):
-                        continue
-                    end_value = getattr(end_state, field_name)
-
-                yield field_name, start_value, end_value
-        else:
-            # Fallback: iterate all fields
-            non_interp = start_state.NON_INTERPOLATABLE_FIELDS
-            for field in fields(start_state):
-                field_name = field.name
-
-                # Cache marker — handled in create_eased_state, never interpolated.
-                if field_name == "is_final":
-                    continue
-
-                if field_name in attribute_keystates_fields:
-                    continue
-
-                start_value = getattr(start_state, field_name)
-
-                # Non-interpolatable fields use getattr with default (safe if end_state lacks field)
-                if field_name in non_interp:
-                    end_value = getattr(end_state, field_name, start_value)
-                    yield field_name, start_value, end_value
-                    continue
-
-                if not hasattr(end_state, field_name):
-                    continue
-
-                end_value = getattr(end_state, field_name)
-
-                yield field_name, start_value, end_value
-
-    def create_eased_state(
-        self,
-        start_state: State,
-        end_state: State,
-        t: float,
-        segment_easing_overrides: dict[str, Callable[[float], float]] | None,
-        attribute_keystates_fields: set,
-        segment_easing: Callable[[float], float] | None = None,
-        vertex_buffer: tuple[list, list[list]] | None = None,
-        segment_interpolation_config: dict[str, Callable] | None = None,
-        morphing_config: Any | None = None,
-        changed_fields: tuple[set, dict[str, tuple[Any, Any]]] | None = None,
-        exact_rotation: bool = False,
-        state_interpolation: Callable | None = None,
-    ) -> State:
-        """
-        Create an interpolated state between two keystates.
-
-        Args:
-            start_state: Starting state
-            end_state: Ending state
-            t: Interpolation parameter (0.0 to 1.0)
-            segment_easing_overrides: Per-field segment easing overrides
-            attribute_keystates_fields: Attributes managed by field keystates
-            segment_easing: Blanket easing function for all fields in this segment
-            vertex_buffer: Optional reusable buffer for vertex interpolation
-            segment_interpolation_config: Optional per-field path config dict {field_name: path_func}
-            morphing_config: Optional morphing configuration (Morphing or MorphingConfig)
-            changed_fields: Optional pre-computed (changed_field_names, field_values) tuple
-            exact_rotation: If True, rotation uses linear interpolation (no angle wrapping)
-            state_interpolation: Optional callable (start, end, t) -> State that bypasses all field interpolation
-        """
-        if state_interpolation is not None:
-            eased_t = segment_easing(t) if segment_easing else t
-            return state_interpolation(start_state, end_state, eased_t)
-
-        if start_state is end_state and segment_interpolation_config is None:
-            return start_state
-
-        interpolated_values = {}
-        mapper, vertex_aligner = self._extract_morphing_config(morphing_config)
-
-        for field_name, start_value, end_value in self._iter_fields_to_interpolate(
-            start_state,
-            end_state,
-            attribute_keystates_fields,
-            segment_interpolation_config,
-            changed_fields,
-        ):
-            # Non-interpolatable: step function
-            if field_name in start_state.NON_INTERPOLATABLE_FIELDS:
-                interpolated_values[field_name] = (
-                    start_value if t < 0.5 else end_value
-                )
-                continue
-
-            # Skip identical values unless a custom interpolation function exists
-            if start_value == end_value and (
-                segment_interpolation_config is None
-                or field_name not in segment_interpolation_config
-            ):
-                interpolated_values[field_name] = start_value
-                continue
-
-            # Get easing function for this field
-            easing_func = self.easing_resolver.get_easing_for_field(
-                field_name, segment_easing_overrides,
-                segment_easing=segment_easing,
-            )
-            eased_t = easing_func(t) if easing_func else t
-
-            # Interpolate the value
-            interpolated_values[field_name] = self.interpolate_value(
-                start_state,
-                end_state,
-                field_name,
-                start_value,
-                end_value,
-                eased_t,
-                vertex_buffer,
-                segment_interpolation_config,
-                mapper=mapper,
-                vertex_aligner=vertex_aligner,
-                exact_rotation=exact_rotation,
-            )
-
-        # Mid-segment: by definition still changing, so the cache marker must
-        # be False regardless of the endpoint flag.
-        interpolated_values["is_final"] = False
-
-        if t < 0.5:
-            return replace(start_state, **interpolated_values)
-        else:
-            return replace(end_state, **interpolated_values)
 
     @staticmethod
     def _is_angle(state: State, field_name: str) -> bool:
@@ -299,6 +73,31 @@ class InterpolationEngine:
             return replace(end_value, opacity=lerp(0.0, end_opacity, scalar_t))
         return _NOT_HANDLED
 
+    def transition_between(
+        self,
+        start_value: Any,
+        end_value: Any,
+        mapper: Any | None = None,
+        vertex_aligner: Any | None = None,
+    ) -> StateTransition | StateListTransition | None:
+        """The way between two states or two lists of states, None for other
+        values. Beside a list, a state stands for a list of one, None for an
+        empty one."""
+        if isinstance(start_value, list) or isinstance(end_value, list):
+            starts, ends = _as_states(start_value), _as_states(end_value)
+            if starts is None or ends is None:
+                return None
+            return StateListTransition(self, starts, ends, mapper, vertex_aligner)
+        if isinstance(start_value, State) and isinstance(end_value, State):
+            return StateTransition(
+                self,
+                start_value,
+                end_value,
+                mapper=mapper,
+                vertex_aligner=vertex_aligner,
+            )
+        return None
+
     def interpolate_value(
         self,
         start_state: State,
@@ -307,7 +106,6 @@ class InterpolationEngine:
         start_value: Any,
         end_value: Any,
         eased_t: EasedT,
-        vertex_buffer: tuple[list, list[list]] | None = None,
         segment_interpolation_config: dict[str, Callable] | None = None,
         mapper: Any | None = None,
         vertex_aligner: Any | None = None,
@@ -317,32 +115,24 @@ class InterpolationEngine:
         Interpolate a single value.
 
         Who blends a value depends on what the blend has to know:
-        - the engine: states, lists of states and contours, which need the
-          morphing settings and the vertex buffer
+        - a transition of their own: states and lists of states. It is worth
+          keeping if more than one frame asks (``transition_between``)
+        - the engine: aligned contours
         - a custom function given for the field
         - the state (``State.interpolate_field``), when its other fields matter
         - the value itself (``Interpolatable``)
         - the engine: numbers and angles (``exact_rotation``), points (an easing
           per axis) and paths (the state's morph method)
 
-        Everything else switches at t=0.5. Lists come before states, as a state
-        may stand for a list of one.
+        Everything else switches at t=0.5.
         """
-        scalar_t = _scalar_t(eased_t)
+        t = scalar_t(eased_t)
 
-        # List[State] interpolation (clip_states, mask_states, etc.)
-        is_list_field = isinstance(start_value, list) or isinstance(end_value, list)
-        if is_list_field:
-            start_list = _normalize_to_state_list(start_value)
-            end_list = _normalize_to_state_list(end_value)
-            if start_list is not None and end_list is not None:
-                return self._shape_list_interpolator.interpolate_state_list(
-                    start_list,
-                    end_list,
-                    scalar_t,
-                    mapper=mapper,
-                    vertex_aligner=vertex_aligner,
-                )
+        transition = self.transition_between(
+            start_value, end_value, mapper, vertex_aligner
+        )
+        if transition is not None:
+            return transition.at(t)
 
         # VertexContours interpolation (aligned vertices for morphing)
         if (
@@ -355,18 +145,7 @@ class InterpolationEngine:
                 end_state,
                 start_value,
                 end_value,
-                scalar_t,
-                vertex_buffer,
-            )
-
-        # State interpolation (for clip_state, mask_state, and recursive calls)
-        if isinstance(start_value, State) and isinstance(end_value, State):
-            return self._state_interpolator.interpolate(
-                start_value,
-                end_value,
-                scalar_t,
-                mapper=mapper,
-                vertex_aligner=vertex_aligner,
+                t,
             )
 
         # Custom interpolation function override (for any leaf-value field type)
@@ -375,11 +154,11 @@ class InterpolationEngine:
             and field_name in segment_interpolation_config
         ):
             custom_func = segment_interpolation_config[field_name]
-            return custom_func(start_value, end_value, scalar_t)
+            return custom_func(start_value, end_value, t)
 
         # A field the state blends itself
         result = start_state.interpolate_field(
-            end_state, field_name, start_value, end_value, scalar_t
+            end_state, field_name, start_value, end_value, t
         )
         if result is not NotImplemented:
             return result
@@ -388,7 +167,7 @@ class InterpolationEngine:
         if isinstance(start_value, Interpolatable) and isinstance(
             end_value, Interpolatable
         ):
-            return start_value.interpolate(end_value, scalar_t)
+            return start_value.interpolate(end_value, t)
 
         # Numbers, angles the short way round; Python counts booleans as numbers
         if (
@@ -398,11 +177,11 @@ class InterpolationEngine:
             and not isinstance(end_value, bool)
         ):
             if not exact_rotation and self._is_angle(start_state, field_name):
-                return angle(start_value, end_value, scalar_t)
-            return lerp(start_value, end_value, scalar_t)
+                return angle(start_value, end_value, t)
+            return lerp(start_value, end_value, t)
 
         # State ↔ None transitions (fade in/out)
-        result = self._interpolate_state_fade(start_value, end_value, scalar_t)
+        result = self._interpolate_state_fade(start_value, end_value, t)
         if result is not _NOT_HANDLED:
             return result
 
@@ -419,8 +198,8 @@ class InterpolationEngine:
         # SVG Path interpolation
         if isinstance(start_value, SVGPath) and isinstance(end_value, SVGPath):
             return self._path_morpher.interpolate(
-                start_state, start_value, end_value, scalar_t
+                start_state, start_value, end_value, t
             )
 
         # Everything else: step function at t=0.5
-        return step(start_value, end_value, scalar_t)
+        return step(start_value, end_value, t)

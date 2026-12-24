@@ -30,7 +30,7 @@ class BaseVElement(ABC):
     Animation logic has been extracted to:
     - KeystateBuilder: Builder pattern mixin
     - StateInterpolator: State interpolation
-    - VertexAligner: Vertex morphing alignment
+    - StateTransition: The way from one keystate to the next, with morphs
     - AttributeTimelineResolver: Per-field timelines
     """
 

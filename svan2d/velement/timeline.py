@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, Any, Callable, Sequence
 from svan2d.transition.easing_resolver import EasingResolver
 from svan2d.transition.interpolation_engine import InterpolationEngine
 from svan2d.velement.state_interpolator import StateInterpolator
-from svan2d.velement.vertex_alignment import VertexAligner
 
 if TYPE_CHECKING:
     from svan2d.primitive.state.base import State
@@ -64,7 +63,6 @@ class KeystateTimeline(Timeline):
             attribute_timelines=attribute_timelines,
             easing_resolver=easing_resolver,
             interpolation_engine=InterpolationEngine(easing_resolver),
-            vertex_aligner=VertexAligner(),
         )
 
     @property

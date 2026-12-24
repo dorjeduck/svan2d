@@ -15,8 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Builder calls also work after an element has been rendered
 - `py.typed`: type checkers use svan2d's own annotations
 - `PerforatedSquareState` can be imported like the other perforated shapes
+- `StateTransition` and `StateListTransition` in `svan2d.transition`: the way between two states or two lists of states, prepared once and asked for every frame
 
 ### Changed
+- Shapes in lists, clips and masks are matched and lined up once per transition instead of in every frame, and the search for the best fit stops early: morphs of collections and words render many times faster
+- Shapes in lists, clips and masks morph as shapes alone do: the fill fades when an open shape closes, clips and masks stay, and holes are matched as configured
+- Holes are lined up with the configured `morphing.vertex_alignment_norm`, like outlines; they always used `l1`
 - Updated documentation to reflect current builder API
 - Two keystates of an element at the same time raise a `ValueError`; use the dual-state form instead
 - Exports write what was asked for or raise an error: failed frames, formats a converter cannot write, a `time_range` without frames, a PDF without a size
@@ -33,7 +37,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An unknown `morphing.vertex_loop_mapper` raises a `ValueError` instead of becoming `greedy`; `discrete`, which never had a mapper, is no longer listed
 
 ### Removed
+- `rotation_target` and the rotations in `AlignmentContext`: a vertex aligner compares the outlines without the rotation of the shapes
 - `TypeInterpolators`
+- `StateListInterpolator` and `InterpolationEngine.create_eased_state`: `StateListTransition` and `StateTransition` take their place
+- The `vertex_buffer` parameter of the interpolation: it saved no time
 - `PathResolver`, and `MutablePoint2D` with its pool (`MutablePoint2DPool`, `get_pooled_point`, `reset_point_pool`): svan2d itself used neither
 - `velement/segments.py`
 - `num_vertices` field of `PointState`
@@ -41,6 +48,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The settings `state.scale`, `opacity`, `rotation`, `skew_x` and `skew_y`: they only counted for a state given `None`, which now stands for the built-in default
 
 ### Fixed
+- A shape that turns while it becomes another one keeps its size; it shrank on the way, in a list by 180° to nothing
+- A shape with holes in a list can become one without; it raised a `TypeError`
 - A frame depends only on the scene and the time, not on the frames rendered before it
 - Builder calls keep `frame_fn` and every transition setting
 - Patterns fill their tile, and perforated shapes no longer crash at rest

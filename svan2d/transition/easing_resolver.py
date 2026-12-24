@@ -6,8 +6,16 @@ from typing import Callable
 
 from svan2d.transition import easing
 
-# Easing function can return float (1D) or tuple[float, float] (2D for Point2D)
-EasingFunction = Callable[[float], float | tuple[float, float]]
+# An eased t: one value, or one per axis for Point2D fields
+EasedT = float | tuple[float, float]
+EasingFunction = Callable[[float], EasedT]
+
+
+def scalar_t(eased_t: EasedT) -> float:
+    """One value for an eased t: the average, if it has one per axis."""
+    if isinstance(eased_t, tuple):
+        return (eased_t[0] + eased_t[1]) / 2
+    return eased_t
 
 
 class EasingResolver:

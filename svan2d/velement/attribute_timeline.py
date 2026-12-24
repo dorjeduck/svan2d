@@ -7,10 +7,15 @@ from typing import TYPE_CHECKING, Any
 
 from svan2d.core.scalar_functions import lerp
 from svan2d.primitive.state.base import State
+from svan2d.transition.easing_resolver import scalar_t
 
 if TYPE_CHECKING:
     from svan2d.transition.easing_resolver import EasingResolver
     from svan2d.transition.interpolation_engine import InterpolationEngine
+    from svan2d.transition.state_transition import (
+        StateListTransition,
+        StateTransition,
+    )
     from svan2d.velement.keystate import KeyStates
 
 
@@ -40,6 +45,12 @@ class AttributeTimelineResolver:
         self.keystates = keystates
         self.easing_resolver = easing_resolver
         self.interpolation_engine = interpolation_engine
+
+        # The way between two values that are states or lists of states, None
+        # for others, by field and index of the first value
+        self._transitions: dict[
+            tuple[str, int], StateTransition | StateListTransition | None
+        ] = {}
 
     def apply_field_timelines(self, base_state: State, t: float) -> State:
         """Apply custom field timeline values on top of the base state.
@@ -109,6 +120,15 @@ class AttributeTimelineResolver:
                     easing_func = easing1
 
                 eased_t = easing_func(segment_t) if easing_func else segment_t
+
+                key = (field_name, i)
+                if key not in self._transitions:
+                    self._transitions[key] = (
+                        self.interpolation_engine.transition_between(val1, val2)
+                    )
+                transition = self._transitions[key]
+                if transition is not None:
+                    return transition.at(scalar_t(eased_t))
 
                 # Interpolate the value
                 base_state = self.keystates[0].state if self.keystates else None

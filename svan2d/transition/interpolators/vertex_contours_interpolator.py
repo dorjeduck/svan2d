@@ -20,7 +20,6 @@ class VertexContoursInterpolator:
         start_value: VertexContours,
         end_value: VertexContours,
         eased_t: float,
-        vertex_buffer: tuple[list, list[list]] | None = None,
     ) -> VertexContours:
         """
         Interpolate between two VertexContours.
@@ -31,7 +30,6 @@ class VertexContoursInterpolator:
             start_value: Starting VertexContours
             end_value: Ending VertexContours
             eased_t: Eased interpolation parameter (0.0 to 1.0)
-            vertex_buffer: Optional reusable buffer (outer_buffer, hole_buffers)
 
         Returns:
             Interpolated VertexContours
@@ -58,12 +56,10 @@ class VertexContoursInterpolator:
         # Interpolate outer vertices
         # NOTE: Path functions are NOT applied to vertices during morphing
         # They only apply to top-level Point2D fields like "pos"
-        outer_buffer = vertex_buffer[0] if vertex_buffer else None
         interpolated_vertices = self._interpolate_vertex_list(
             start_value.outer.vertices,
             end_value.outer.vertices,
             eased_t,
-            buffer=outer_buffer,
             ensure_closure=(start_closed and end_closed),
         )
 
@@ -72,7 +68,6 @@ class VertexContoursInterpolator:
             start_value.holes,
             end_value.holes,
             eased_t,
-            vertex_buffer,
         )
 
         # Return a VertexContours object with interpolated outer and vertex_loops
@@ -88,7 +83,6 @@ class VertexContoursInterpolator:
         start_holes: list[VertexLoop] | None,
         end_holes: list[VertexLoop] | None,
         eased_t: float,
-        vertex_buffer: tuple[list, list[list]] | None = None,
     ) -> list[VertexLoop]:
         """Interpolate hole vertex loops."""
         interpolated_vertex_loops = []
@@ -117,17 +111,10 @@ class VertexContoursInterpolator:
                 interpolated_vertex_loops.append(hole1 if eased_t < 0.5 else hole2)
             else:
                 # Interpolate hole vertices
-                hole_buffers = vertex_buffer[1] if vertex_buffer else []
-                hole_buffer = (
-                    hole_buffers[hole_idx]
-                    if (vertex_buffer and hole_idx < len(hole_buffers))
-                    else None
-                )
                 interp_hole_verts = self._interpolate_vertex_list(
                     hole1.vertices,
                     hole2.vertices,
                     eased_t,
-                    buffer=hole_buffer,
                     ensure_closure=True,  # Holes always closed
                 )
                 interpolated_vertex_loops.append(
@@ -141,16 +128,14 @@ class VertexContoursInterpolator:
         vertices1: Points2D,
         vertices2: Points2D,
         eased_t: float,
-        buffer: Points2D | None = None,
         ensure_closure: bool = False,
     ) -> Points2D:
-        """Interpolate between two vertex lists with optional buffer optimization.
+        """Interpolate between two vertex lists.
 
         Args:
             vertices1: Start vertices
             vertices2: End vertices (must match length)
             eased_t: Interpolation parameter
-            buffer: Optional pre-allocated buffer for in-place operations
             ensure_closure: If True, force last vertex to equal first
 
         Returns:
@@ -161,26 +146,9 @@ class VertexContoursInterpolator:
                 f"Vertex lists must have same length: {len(vertices1)} != {len(vertices2)}"
             )
 
-        if buffer:
-            # Optimized path: Use pre-allocated buffer with in-place operations
-            num_verts = len(vertices1)
-
-            # Resize buffer if needed (grow only, never shrink)
-            if len(buffer) < num_verts:
-                from svan2d.core.point2d import Point2D
-
-                buffer.extend(Point2D(0.0, 0.0) for _ in range(num_verts - len(buffer)))
-
-            # Interpolation
-            for i, (v1, v2) in enumerate(zip(vertices1, vertices2)):
-                buffer[i] = v1.lerp(v2, eased_t)
-
-            interpolated_vertices = buffer[:num_verts]
-        else:
-            # Fallback: Original behavior
-            interpolated_vertices = [
-                v1.lerp(v2, eased_t) for v1, v2 in zip(vertices1, vertices2)
-            ]
+        interpolated_vertices = [
+            v1.lerp(v2, eased_t) for v1, v2 in zip(vertices1, vertices2)
+        ]
 
         # Ensure closure if requested
         if ensure_closure and len(interpolated_vertices) > 1:

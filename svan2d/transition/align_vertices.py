@@ -1,8 +1,7 @@
-"""Vertex alignment and preprocessing for morph interpolation
+"""Vertex alignment for morphs
 
-This module orchestrates vertex alignment logic that happens once per
-morph segment during keystate preprocessing. The alignment is stored
-directly in the state via the _aligned_contours field.
+A StateTransition lines up the outlines of its two shapes once and keeps them
+in the states, in the _aligned_contours field.
 
 This is the main entry point - uses pluggable strategies from:
 - vertex_alignment/: Strategies for aligning outer vertex loops
@@ -26,7 +25,6 @@ from .mapping import (
 )
 from .vertex_alignment import (
     AlignmentContext,
-    AngularAligner,
     VertexAligner,
     get_aligner,
 )
@@ -65,11 +63,9 @@ def get_aligned_vertices(
     state2: VertexState,
     vertex_aligner: VertexAligner | None = None,
     mapper: Mapper | None = None,
-    rotation_target: float | None = None,
 ) -> tuple[VertexContours, VertexContours]:
     """Align vertex contours and return aligned contours
 
-    This is called once per segment during keystate preprocessing.
     Returns new VertexContours instances with aligned outer vertices
     and matched holes.
 
@@ -82,7 +78,6 @@ def get_aligned_vertices(
         state2: Second state in the transition
         vertex_aligner: Custom vertex alignment strategy (default: auto-select based on closure)
         mapper: Custom mapper for hole matching (default: from config)
-        rotation_target: Target rotation for dynamic alignment (default: None, uses state2.rotation)
 
     Returns:
         Tuple of (contours1_aligned, contours2_aligned)
@@ -109,18 +104,11 @@ def get_aligned_vertices(
         mapper = _get_mapper_from_config()
 
     # Align outer vertices
-    assert state1.rotation is not None and state2.rotation is not None
-    context = AlignmentContext(
-        rotation1=state1.rotation,
-        rotation2=state2.rotation,
-        closed1=state1.closed,
-        closed2=state2.closed,
-    )
+    context = AlignmentContext(closed1=state1.closed, closed2=state2.closed)
     verts1_aligned, verts2_aligned = vertex_aligner.align(
         contours1.outer.vertices,
         contours2.outer.vertices,
         context,
-        rotation_target=rotation_target,
     )
 
     # Match holes using the mapper with centroid as position
@@ -133,11 +121,8 @@ def get_aligned_vertices(
     aligned_holes1 = []
     aligned_holes2 = []
 
-    # Create a hole-specific aligner (always use angular for closed holes)
-    hole_aligner = AngularAligner()
-    hole_context = AlignmentContext(
-        rotation1=0, rotation2=0, closed1=True, closed2=True
-    )
+    hole_aligner = get_aligner(closed1=True, closed2=True)
+    hole_context = AlignmentContext(closed1=True, closed2=True)
 
     for match in matches:
         if match.is_morph:

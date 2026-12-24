@@ -5,13 +5,12 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
-from svan2d.core.point2d import Point2D
-from svan2d.primitive import State, VertexState
+from svan2d.primitive import State
+from svan2d.transition.state_transition import StateTransition
 from svan2d.velement.attribute_timeline import AttributeTimelineResolver
-from svan2d.velement.vertex_alignment import VertexAligner
+from svan2d.velement.transition import TransitionConfig
 
 if TYPE_CHECKING:
-    from svan2d.core.point2d import Points2D
     from svan2d.transition.easing_resolver import EasingResolver
     from svan2d.transition.interpolation_engine import InterpolationEngine
     from svan2d.velement.keystate import KeyState, KeyStates
@@ -38,7 +37,6 @@ class StateInterpolator:
         attribute_timelines: dict[str, list],
         easing_resolver: "EasingResolver",
         interpolation_engine: "InterpolationEngine",
-        vertex_aligner: VertexAligner | None = None,
     ) -> None:
         """Initialize the state interpolator.
 
@@ -47,35 +45,23 @@ class StateInterpolator:
             attribute_timelines: Parsed per-field timelines (output of parse_attribute_keystates)
             easing_resolver: Easing resolver for field easing
             interpolation_engine: Interpolation engine for state interpolation
-            vertex_aligner: Optional vertex aligner for shape morphing
         """
         self.keystates = keystates
         self.attribute_timelines = attribute_timelines
         self.easing_resolver = easing_resolver
         self.interpolation_engine = interpolation_engine
-        self.vertex_aligner = vertex_aligner
 
         # Create timeline resolver
         self.timeline_resolver = AttributeTimelineResolver(
             attribute_timelines, keystates, easing_resolver, interpolation_engine
         )
 
-        # Cache for pre-computed changed fields per segment
-        # Key: segment_idx, Value: (changed_field_names, field_values)
-        self._changed_fields_cache: dict[int, tuple] = {}
-
-        # Aligned states per morph segment (segments whose rotation changes are
-        # aligned for every frame instead)
-        self._aligned_segments: dict[int, tuple[State, State]] = {}
-
-        # Reusable vertex buffers, by vertex and hole count
-        self._vertex_buffers: dict[
-            tuple[int, int], tuple["Points2D", list["Points2D"]]
-        ] = {}
+        # The way through each segment, by the index of its first keystate
+        self._transitions: dict[int, StateTransition] = {}
 
         # Per-segment "endpoints are equal" flag. When True, interpolation is a
         # no-op and we can return the endpoint state directly (after field
-        # timelines), skipping the heavy create_eased_state path.
+        # timelines), without a transition.
         self._segment_is_constant: list[bool] = self._compute_segment_constants()
         self._tail_reaches_end: bool = self._compute_tail_reaches_end()
 
@@ -83,8 +69,8 @@ class StateInterpolator:
         """Precompute which segments have identical endpoint states.
 
         Frozen State dataclass `__eq__` is field-wise and cheap. When both
-        endpoints are equal, create_eased_state would return the same state,
-        so we can skip interpolation entirely at runtime.
+        endpoints are equal, a transition would give the same state, so we can
+        skip interpolation entirely at runtime.
 
         The fast path is disabled when the segment carries custom interpolation
         overrides (``interpolation_dict`` or ``state_interpolation``), because
@@ -123,40 +109,29 @@ class StateInterpolator:
         assert last.time is not None
         return last.render_index == 0 and _times_equal(last.time, 1.0)
 
-    def _align_morph(
-        self,
-        i: int,
-        ks1: "KeyState",
-        state1: State,
-        state2: State,
-        segment_t: float,
-        rotating: bool,
-    ) -> tuple[State, State]:
-        """The states of morph segment i with aligned contours: aligned once per
-        segment, or for every frame when the rotation changes."""
-        assert self.vertex_aligner is not None
-        assert isinstance(state1, VertexState) and isinstance(state2, VertexState)
-        config = ks1.transition_config.morphing_config if ks1.transition_config else None
-        if rotating:
-            return self.vertex_aligner.align_rotating(state1, state2, config, segment_t)
-        if i not in self._aligned_segments:
-            self._aligned_segments[i] = self.vertex_aligner.align(state1, state2, config)
-        return self._aligned_segments[i]
-
-    def _get_vertex_buffer(
-        self, num_verts: int, num_vertex_loops: int
-    ) -> tuple["Points2D", list["Points2D"]]:
-        """Get or create reusable vertex buffer, keyed by (vertex_count, hole_count) to avoid per-frame allocation."""
-        key = (num_verts, num_vertex_loops)
-        if key not in self._vertex_buffers:
-            outer_buffer = [Point2D(0.0, 0.0) for _ in range(num_verts)]
-            hole_buffers = [
-                [Point2D(0.0, 0.0) for _ in range(num_verts)]
-                for _ in range(num_vertex_loops)
-            ]
-            self._vertex_buffers[key] = (outer_buffer, hole_buffers)
-
-        return self._vertex_buffers[key]
+    def _transition(
+        self, i: int, ks1: "KeyState", state1: State, state2: State
+    ) -> StateTransition:
+        """The way through segment i, from state1 to state2, prepared when the
+        first frame asks for it."""
+        transition = self._transitions.get(i)
+        if transition is None:
+            config = ks1.transition_config or TransitionConfig()
+            mapper, vertex_aligner = config.morphing_strategies()
+            transition = self._transitions[i] = StateTransition(
+                self.interpolation_engine,
+                state1,
+                state2,
+                easing=config.easing,
+                easing_dict=config.easing_dict,
+                interpolation_dict=config.interpolation_dict,
+                mapper=mapper,
+                vertex_aligner=vertex_aligner,
+                exact_rotation=config.exact_rotation,
+                state_interpolation=config.state_interpolation,
+                skipped_fields=frozenset(self.attribute_timelines),
+            )
+        return transition
 
     def _attribute_timelines_settled_at(self, t: float) -> bool:
         """True iff no attribute timeline produces a value change after time t.
@@ -290,7 +265,7 @@ class StateInterpolator:
             assert t1 is not None and t2 is not None
 
             # Constant-segment fast path: endpoints equal → interpolation is a
-            # no-op. Skip vertex alignment and create_eased_state entirely.
+            # no-op.
             if self._segment_is_constant[i]:
                 # If this is the final segment, it is shown up to t=1 and every
                 # attribute timeline has settled (no later value change), the
@@ -313,81 +288,8 @@ class StateInterpolator:
                 # Interpolate between keystates
                 segment_t = (t - t1) / (t2 - t1)
 
-                # Align the vertices of a morph (if aligner provided)
-                rotating_morph = False
-                if self.vertex_aligner and self.vertex_aligner.is_morph(state1, state2):
-                    rotating_morph = state1.rotation != state2.rotation
-                    state1, state2 = self._align_morph(
-                        i, ks1, state1, state2, segment_t, rotating_morph
-                    )
-
-                # Get vertex buffer for optimized interpolation (if available)
-                vertex_buffer = None
-                if isinstance(state1, VertexState) and isinstance(state2, VertexState):
-                    num_verts = (
-                        len(state1._aligned_contours.outer.vertices)
-                        if state1._aligned_contours
-                        else 0
-                    )
-                    num_vertex_loops = (
-                        len(state1._aligned_contours.holes)
-                        if (state1._aligned_contours and state1._aligned_contours.holes)
-                        else 0
-                    )
-                    if num_verts > 0:
-                        vertex_buffer = self._get_vertex_buffer(
-                            num_verts, num_vertex_loops
-                        )
-
-                # Get or compute changed fields for this segment (lazy field interpolation)
-                attr_fields = set(self.attribute_timelines.keys())
-                changed_fields = self._changed_fields_cache.get(i)
-                if changed_fields is None:
-                    changed_fields = self.interpolation_engine.compute_changed_fields(
-                        state1, state2, attr_fields
-                    )
-                    # The cache holds values, and the contours of a rotating
-                    # morph are new in every frame
-                    if not rotating_morph:
-                        self._changed_fields_cache[i] = changed_fields
-
-                interpolated_state = self.interpolation_engine.create_eased_state(
-                    state1,
-                    state2,
-                    segment_t,
-                    segment_easing_overrides=(
-                        ks1.transition_config.easing_dict
-                        if ks1.transition_config
-                        else None
-                    ),
-                    attribute_keystates_fields=attr_fields,
-                    segment_easing=(
-                        ks1.transition_config.easing
-                        if ks1.transition_config
-                        else None
-                    ),
-                    vertex_buffer=vertex_buffer,
-                    segment_interpolation_config=(
-                        ks1.transition_config.interpolation_dict
-                        if ks1.transition_config
-                        else None
-                    ),
-                    morphing_config=(
-                        ks1.transition_config.morphing_config
-                        if ks1.transition_config
-                        else None
-                    ),
-                    changed_fields=changed_fields,
-                    exact_rotation=(
-                        ks1.transition_config.exact_rotation
-                        if ks1.transition_config
-                        else False
-                    ),
-                    state_interpolation=(
-                        ks1.transition_config.state_interpolation
-                        if ks1.transition_config
-                        else None
-                    ),
+                interpolated_state = self._transition(i, ks1, state1, state2).at(
+                    segment_t
                 )
 
                 return self.timeline_resolver.apply_field_timelines(interpolated_state, t)

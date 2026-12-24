@@ -14,6 +14,7 @@ from svan2d.core.color import Color
 from svan2d.core.point2d import Point2D
 from svan2d.transition.easing_resolver import EasingResolver
 from svan2d.transition.interpolation_engine import InterpolationEngine
+from svan2d.transition.state_transition import StateTransition
 from svan2d.transition.mapping import GreedyMapper
 from svan2d.transition.vertex_alignment import (
     AlignmentContext,
@@ -36,12 +37,8 @@ class TestInterpolationPerformance:
         state2 = CircleState(Point2D(100, 100), radius=100)
 
         result = benchmark(
-            engine.create_eased_state,
-            state1,
-            state2,
+            StateTransition(engine, state1, state2).at,
             0.5,
-            segment_easing_overrides=None,
-            attribute_keystates_fields=set(),
         )
         assert result is not None
 
@@ -64,17 +61,13 @@ class TestInterpolationPerformance:
         )
 
         result = benchmark(
-            engine.create_eased_state,
-            state1,
-            state2,
+            StateTransition(engine, state1, state2).at,
             0.5,
-            segment_easing_overrides=None,
-            attribute_keystates_fields=set(),
         )
         assert result is not None
 
-    def test_vertex_interpolation_no_buffer(self, benchmark):
-        """Benchmark vertex interpolation without buffer optimization"""
+    def test_vertex_interpolation(self, benchmark):
+        """Benchmark vertex interpolation"""
         easing_resolver = EasingResolver(attribute_easing_dict={})
         engine = InterpolationEngine(easing_resolver)
 
@@ -96,38 +89,6 @@ class TestInterpolationPerformance:
             start_value=contours1,
             end_value=contours2,
             eased_t=0.5,
-            vertex_buffer=None,
-        )
-        assert result is not None
-
-    def test_vertex_interpolation_with_buffer(self, benchmark):
-        """Benchmark vertex interpolation with buffer optimization"""
-        easing_resolver = EasingResolver(attribute_easing_dict={})
-        engine = InterpolationEngine(easing_resolver)
-
-        # Create vertex contours with 128 vertices
-        vertices1 = [Point2D(i, 0) for i in range(128)]
-        vertices2 = [Point2D(i, 100) for i in range(128)]
-
-        loop1 = VertexLoop(vertices1, closed=True)
-        loop2 = VertexLoop(vertices2, closed=True)
-
-        contours1 = VertexContours(outer=loop1, holes=[])
-        contours2 = VertexContours(outer=loop2, holes=[])
-
-        # Pre-allocate buffer
-        outer_buffer = [Point2D(0, 0) for _ in range(128)]
-        vertex_buffer = (outer_buffer, [])
-
-        result = benchmark(
-            engine.interpolate_value,
-            start_state=CircleState(Point2D(), radius=50),
-            end_state=CircleState(Point2D(), radius=50),
-            field_name="_aligned_contours",
-            start_value=contours1,
-            end_value=contours2,
-            eased_t=0.5,
-            vertex_buffer=vertex_buffer,
         )
         assert result is not None
 

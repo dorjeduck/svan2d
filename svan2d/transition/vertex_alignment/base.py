@@ -17,14 +17,10 @@ class AlignmentContext:
     """Context information for vertex alignment
 
     Attributes:
-        rotation1: Rotation of first shape in degrees
-        rotation2: Rotation of second shape in degrees
         closed1: Whether first shape is closed
         closed2: Whether second shape is closed
     """
 
-    rotation1: float = 0
-    rotation2: float = 0
     closed1: bool = True
     closed2: bool = True
 
@@ -33,7 +29,9 @@ class VertexAligner(ABC):
     """Abstract base for vertex alignment strategies
 
     Alignment strategies determine how to rotate/reorder vertices of the
-    second shape to best match the first shape for smooth morphing.
+    second shape to best match the first shape for smooth morphing. They get
+    the outlines as the shapes have them, without the rotation of the shapes:
+    that is applied to the outline in between, on top of the morph.
     """
 
     @abstractmethod
@@ -42,14 +40,13 @@ class VertexAligner(ABC):
         verts1: Points2D,
         verts2: Points2D,
         context: AlignmentContext,
-        rotation_target: float | None = None,
     ) -> tuple[Points2D, Points2D]:
         """Align two vertex lists for optimal morphing
 
         Args:
             verts1: First vertex list
             verts2: Second vertex list (must have same length as verts1)
-            context: Alignment context with rotation and closure info
+            context: Alignment context with closure info
 
         Returns:
             Tuple of (verts1, verts2_aligned) where verts2 is rotated for best match

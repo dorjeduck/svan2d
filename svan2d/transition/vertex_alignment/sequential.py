@@ -51,7 +51,6 @@ class SequentialAligner(VertexAligner):
         verts1: Points2D,
         verts2: Points2D,
         context: AlignmentContext,
-        rotation_target: float | None = None,
     ) -> tuple[Points2D, Points2D]:
         if len(verts1) != len(verts2):
             raise ValueError(

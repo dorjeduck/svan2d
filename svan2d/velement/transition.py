@@ -57,6 +57,14 @@ class TransitionConfig:
     state_interpolation: Callable | None = None
     covers_boundaries: bool = False
 
+    def morphing_strategies(self) -> tuple[Any | None, Any | None]:
+        """Mapper and vertex aligner of the morphing config, None where not set."""
+        config = self.morphing_config
+        if isinstance(config, MorphingConfig):
+            config = config.to_dict()
+        config = config or {}
+        return config.get("mapper"), config.get("vertex_aligner")
+
     def __repr__(self):
         return (
             f"{self.__class__.__name__}(\n"

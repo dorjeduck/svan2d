@@ -126,19 +126,6 @@ class TestAngularAligner:
         # Should find best alignment (may not be perfect due to angular distances)
         assert len(verts2_aligned) == len(verts1)
 
-    def test_align_respects_shape_rotation(self):
-        """Test that aligner considers shape rotation in context"""
-        aligner = AngularAligner()
-
-        verts1 = [Point2D(100, 0), Point2D(0, 100), Point2D(-100, 0), Point2D(0, -100), Point2D(100, 0)]
-        verts2 = [Point2D(100, 0), Point2D(0, 100), Point2D(-100, 0), Point2D(0, -100), Point2D(100, 0)]
-
-        # Test with rotation
-        context = AlignmentContext(rotation1=45, rotation2=0, closed1=True, closed2=True)
-        verts1_out, verts2_aligned = aligner.align(verts1, verts2, context)
-
-        assert len(verts2_aligned) == len(verts1)
-
     def test_align_mismatched_lengths_raises(self):
         """Test that mismatched vertex counts raise ValueError"""
         aligner = AngularAligner()
@@ -357,21 +344,12 @@ class TestAlignmentContext:
     def test_default_context(self):
         """Test default context values"""
         context = AlignmentContext()
-        assert context.rotation1 == 0
-        assert context.rotation2 == 0
         assert context.closed1 is True
         assert context.closed2 is True
 
     def test_custom_context(self):
         """Test custom context values"""
-        context = AlignmentContext(
-            rotation1=45,
-            rotation2=90,
-            closed1=False,
-            closed2=True
-        )
-        assert context.rotation1 == 45
-        assert context.rotation2 == 90
+        context = AlignmentContext(closed1=False, closed2=True)
         assert context.closed1 is False
         assert context.closed2 is True
 

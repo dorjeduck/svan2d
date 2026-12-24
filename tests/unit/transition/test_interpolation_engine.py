@@ -11,6 +11,7 @@ from svan2d.core.point2d import Point2D
 from svan2d.transition.easing import in_out, linear
 from svan2d.transition.easing_resolver import EasingResolver
 from svan2d.transition.interpolation_engine import InterpolationEngine
+from svan2d.transition.state_transition import StateTransition
 
 
 @pytest.fixture
@@ -29,13 +30,7 @@ class TestStateInterpolation:
         state1 = CircleState(Point2D(), radius=50)
         state2 = CircleState(Point2D(100, 100), radius=50)
 
-        result = interpolation_engine.create_eased_state(
-            state1,
-            state2,
-            t=0.5,
-            segment_easing_overrides=None,
-            attribute_keystates_fields=set(),
-        )
+        result = StateTransition(interpolation_engine, state1, state2).at(0.5)
 
         assert result.x == 50
         assert result.y == 50
@@ -46,13 +41,7 @@ class TestStateInterpolation:
         state1 = CircleState(Point2D(), radius=50)
         state2 = CircleState(Point2D(), radius=100)
 
-        result = interpolation_engine.create_eased_state(
-            state1,
-            state2,
-            t=0.5,
-            segment_easing_overrides=None,
-            attribute_keystates_fields=set(),
-        )
+        result = StateTransition(interpolation_engine, state1, state2).at(0.5)
 
         assert result.radius == 75
 
@@ -71,13 +60,7 @@ class TestStateInterpolation:
             stroke_color=Color("#FFFFFF"),
         )
 
-        result = interpolation_engine.create_eased_state(
-            state1,
-            state2,
-            t=0.5,
-            segment_easing_overrides=None,
-            attribute_keystates_fields=set(),
-        )
+        result = StateTransition(interpolation_engine, state1, state2).at(0.5)
 
         # Red to Blue: should be purplish
         assert result.fill_color.r > 0
@@ -93,13 +76,7 @@ class TestStateInterpolation:
         state1 = RectangleState(Point2D(), width=100, height=50, rotation=0)
         state2 = RectangleState(Point2D(), width=100, height=50, rotation=180)
 
-        result = interpolation_engine.create_eased_state(
-            state1,
-            state2,
-            t=0.5,
-            segment_easing_overrides=None,
-            attribute_keystates_fields=set(),
-        )
+        result = StateTransition(interpolation_engine, state1, state2).at(0.5)
 
         assert result.rotation == 90
 
@@ -108,13 +85,7 @@ class TestStateInterpolation:
         state1 = CircleState(Point2D(), radius=50, opacity=0.0)
         state2 = CircleState(Point2D(), radius=50, opacity=1.0)
 
-        result = interpolation_engine.create_eased_state(
-            state1,
-            state2,
-            t=0.5,
-            segment_easing_overrides=None,
-            attribute_keystates_fields=set(),
-        )
+        result = StateTransition(interpolation_engine, state1, state2).at(0.5)
 
         assert result.opacity == 0.5
 
@@ -123,13 +94,7 @@ class TestStateInterpolation:
         state1 = CircleState(Point2D(), radius=50, scale=1.0)
         state2 = CircleState(Point2D(), radius=50, scale=2.0)
 
-        result = interpolation_engine.create_eased_state(
-            state1,
-            state2,
-            t=0.5,
-            segment_easing_overrides=None,
-            attribute_keystates_fields=set(),
-        )
+        result = StateTransition(interpolation_engine, state1, state2).at(0.5)
 
         assert result.scale == 1.5
 
@@ -169,7 +134,6 @@ class TestVertexInterpolation:
             start_value=contours1,
             end_value=contours2,
             eased_t=0.5,
-            vertex_buffer=None,
         )
 
         # Check that result is valid VertexContours
@@ -206,7 +170,6 @@ class TestVertexInterpolation:
                 start_value=contours1,
                 end_value=contours2,
                 eased_t=0.5,
-                vertex_buffer=None,
             )
 
 
@@ -219,13 +182,7 @@ class TestEdgeCases:
         state1 = CircleState(Point2D(), radius=50, fill_color=Color("#FF0000"))
         state2 = CircleState(Point2D(100, 100), radius=100, fill_color=Color("#0000FF"))
 
-        result = interpolation_engine.create_eased_state(
-            state1,
-            state2,
-            t=0.0,
-            segment_easing_overrides=None,
-            attribute_keystates_fields=set(),
-        )
+        result = StateTransition(interpolation_engine, state1, state2).at(0.0)
 
         assert result.x == 0
         assert result.y == 0
@@ -236,13 +193,7 @@ class TestEdgeCases:
         state1 = CircleState(Point2D(), radius=50, fill_color=Color("#FF0000"))
         state2 = CircleState(Point2D(100, 100), radius=100, fill_color=Color("#0000FF"))
 
-        result = interpolation_engine.create_eased_state(
-            state1,
-            state2,
-            t=1.0,
-            segment_easing_overrides=None,
-            attribute_keystates_fields=set(),
-        )
+        result = StateTransition(interpolation_engine, state1, state2).at(1.0)
 
         assert result.x == 100
         assert result.y == 100
@@ -253,13 +204,7 @@ class TestEdgeCases:
         state1 = CircleState(pos=Point2D(50, 50), radius=50)
         state2 = CircleState(pos=Point2D(50, 50), radius=50)
 
-        result = interpolation_engine.create_eased_state(
-            state1,
-            state2,
-            t=0.5,
-            segment_easing_overrides=None,
-            attribute_keystates_fields=set(),
-        )
+        result = StateTransition(interpolation_engine, state1, state2).at(0.5)
 
         assert result.x == 50
         assert result.y == 50
@@ -271,13 +216,7 @@ class TestEdgeCases:
         state2 = CircleState(Point2D(100, 50), radius=50)
 
         # Mark 'x' as managed by field keystates
-        result = interpolation_engine.create_eased_state(
-            state1,
-            state2,
-            t=0.5,
-            segment_easing_overrides=None,
-            attribute_keystates_fields={"pos"},
-        )
+        result = StateTransition(interpolation_engine, state1, state2, skipped_fields=frozenset({"pos"})).at(0.5)
 
         # x should NOT be interpolated (it's managed elsewhere)
         # Result should come from start_state for attributes not interpolated
@@ -294,97 +233,3 @@ class TestEdgeCases:
         # which attributes are marked as NON_INTERPOLATABLE_FIELDS
         pass
 
-
-@pytest.mark.unit
-class TestVertexBufferOptimization:
-    """Test vertex buffer caching optimization"""
-
-    def test_interpolate_with_vertex_buffer(self, interpolation_engine):
-        """Test interpolation using pre-allocated vertex buffer"""
-        # Create vertex contours
-        vertices1 = [
-            Point2D(0, 0),
-            Point2D(100, 0),
-            Point2D(100, 100),
-            Point2D(0, 100),
-            Point2D(0, 0),
-        ]
-        vertices2 = [
-            Point2D(50, 50),
-            Point2D(150, 50),
-            Point2D(150, 150),
-            Point2D(50, 150),
-            Point2D(50, 50),
-        ]
-
-        loop1 = VertexLoop(vertices1, closed=True)
-        loop2 = VertexLoop(vertices2, closed=True)
-
-        contours1 = VertexContours(outer=loop1, holes=[])
-        contours2 = VertexContours(outer=loop2, holes=[])
-
-        # Pre-allocate buffer
-        outer_buffer = [Point2D(0, 0) for _ in range(5)]
-        hole_buffers = []
-        vertex_buffer = (outer_buffer, hole_buffers)
-
-        result = interpolation_engine.interpolate_value(
-            start_state=CircleState(Point2D(), radius=50),
-            end_state=CircleState(Point2D(), radius=50),
-            field_name="_aligned_contours",
-            start_value=contours1,
-            end_value=contours2,
-            eased_t=0.5,
-            vertex_buffer=vertex_buffer,
-        )
-
-        # Check that buffer was used (vertices should be from buffer)
-        assert isinstance(result, VertexContours)
-        assert result.outer.vertices[0].x == 25
-        assert result.outer.vertices[0].y == 25
-
-        # Buffer should have been modified in place
-        assert outer_buffer[0].x == 25
-        assert outer_buffer[0].y == 25
-
-    def test_vertex_buffer_grows_if_needed(self, interpolation_engine):
-        """Test that vertex buffer grows if it's too small"""
-        vertices1 = [
-            Point2D(0, 0),
-            Point2D(100, 0),
-            Point2D(100, 100),
-            Point2D(0, 100),
-            Point2D(0, 0),
-        ]
-        vertices2 = [
-            Point2D(50, 50),
-            Point2D(150, 50),
-            Point2D(150, 150),
-            Point2D(50, 150),
-            Point2D(50, 50),
-        ]
-
-        loop1 = VertexLoop(vertices1, closed=True)
-        loop2 = VertexLoop(vertices2, closed=True)
-
-        contours1 = VertexContours(outer=loop1, holes=[])
-        contours2 = VertexContours(outer=loop2, holes=[])
-
-        # Pre-allocate buffer that's too small
-        outer_buffer = [Point2D(0, 0) for _ in range(2)]  # Only 2, need 5
-        hole_buffers = []
-        vertex_buffer = (outer_buffer, hole_buffers)
-
-        result = interpolation_engine.interpolate_value(
-            start_state=CircleState(Point2D(), radius=50),
-            end_state=CircleState(Point2D(), radius=50),
-            field_name="_aligned_contours",
-            start_value=contours1,
-            end_value=contours2,
-            eased_t=0.5,
-            vertex_buffer=vertex_buffer,
-        )
-
-        # Buffer should have grown
-        assert len(outer_buffer) >= 5
-        assert isinstance(result, VertexContours)

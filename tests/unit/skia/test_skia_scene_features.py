@@ -685,6 +685,15 @@ def test_check_scene_looks_along_a_frame_fn():
     assert any("filter" in r for r in check_scene(scene))
 
 
+def test_check_scene_sees_what_a_frame_fn_adds_to_keystates():
+    # So short that no tenth of the timeline falls into it.
+    circle = CircleState(radius=20, fill_color=Color("#ffffff"))
+    short = VElement().keystates([circle, circle], between=[0.42, 0.48])
+    assert check_scene(_scene().add_element(short)) == []
+    blurred = _scene().add_element(short.frame_fn(_blurred))
+    assert any("filter" in r for r in check_scene(blurred))
+
+
 def test_check_scene_sees_a_groups_later_keystates():
     state = VElementGroupState()
     group = VElementGroup(elements=[_overlay_element()]).keystates([state, _blurred(state)])

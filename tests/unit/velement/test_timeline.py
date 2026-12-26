@@ -41,7 +41,7 @@ CHANGES = {
         easing_dict={"radius": easing.in_quad},
         keystates_dict={"opacity": [0.2, 0.9]},
     ),
-    "frame_fn": lambda e: e.frame_fn(_double, base_state=A),
+    "frame_fn": lambda e: e.frame_fn(_double),
     "segment": lambda e: e.segment([KeyState(state=C, time=1.0)]),
     "element_easing": lambda e: e.element_easing(easing.in_quad),
     "clip": lambda e: e.clip(VElement(state=SquareState(size=20))),

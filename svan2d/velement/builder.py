@@ -79,12 +79,23 @@ class BuilderState:
         """The timeline this describes. The description itself stays as it is.
 
         Raises:
-            ValueError: If there are no keystates, or if they don't fit together
+            ValueError: If there is neither a keystate nor a frame_fn, if the
+                keystates don't fit together, or if a frame_fn has both
+                keystates and a base_state
         """
-        # frame_fn bypasses the keystate/interpolation system entirely
-        if self.frame_fn is not None:
+        if self.frame_fn is None:
+            return self._compile_keystates()
+        if not self.keystates:
             return FrameFnTimeline(self.frame_fn, self.frame_base_state)
+        if self.frame_base_state is not None:
+            raise ValueError(
+                "frame_fn gets its state from the keystates of the element, so it "
+                "takes no base_state. Leave out one of the two."
+            )
+        return FrameFnTimeline(self.frame_fn, beneath=self._compile_keystates())
 
+    def _compile_keystates(self) -> KeystateTimeline:
+        """The timeline of the keystates alone."""
         self._validate()
 
         # Auto-expand: single keystate with implicit time → duplicate to span [0, 1].
@@ -376,15 +387,26 @@ class KeystateBuilder:
         fn: Callable,
         base_state: Any = None,
     ) -> T:
-        """Define an element via a per-frame function independent of keystates.
+        """Have a function work out the state for every frame.
 
-        fn is called with (base_state, t) for every frame and returns the full state.
-        base_state is None if not provided. This bypasses the keystate/interpolation
-        system entirely.
+        For what no transition can say, such as a place that has to be computed.
+        What can be said with keystates belongs there: on an element that has
+        them, fn is called with the state they give at t, and returns it with
+        the computed fields replaced:
+
+            VElement()
+            .keystate(hidden, at=0.2)
+            .keystate(shown, at=0.4)
+            .frame_fn(lambda state, t: replace(state, pos=place_at(t)))
+
+        The element exists where its keystates do; fn isn't called elsewhere.
+        Without keystates, fn is called with base_state for every frame.
 
         Args:
-            fn: Callable (base_state, t: float) -> State.
-            base_state: Optional base state passed to fn on every call.
+            fn: Callable (state, t: float) -> State.
+            base_state: What fn is given on an element without keystates, None if
+                left out. With keystates it raises a ValueError, once the element
+                is asked for a frame.
 
         Returns:
             New instance with frame_fn set.

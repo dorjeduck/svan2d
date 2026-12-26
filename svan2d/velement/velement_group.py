@@ -151,7 +151,11 @@ class VElementGroup(BaseVElement, KeystateBuilder):
     def _compile(self) -> Timeline:
         """A group with only an easing stands still for its children to run on it."""
         builder = self._builder
-        if self.group_easing is not None and not builder.keystates:
+        if (
+            self.group_easing is not None
+            and not builder.keystates
+            and builder.frame_fn is None
+        ):
             identity = VElementGroupState()
             builder = builder.with_keystate(
                 KeystateTuple(identity, None, 0.0, None, 0)

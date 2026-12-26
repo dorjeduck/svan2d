@@ -25,7 +25,7 @@ def _straight(p1, p2, t):
 
 
 def test_frame_fn_survives_later_builder_calls():
-    element = VElement().frame_fn(_frame, base_state=A)
+    element = VElement().frame_fn(_frame)
     for later in (
         element.attributes(interpolation_dict={"pos": _straight}),
         element.default_transition(easing=easing.in_out),

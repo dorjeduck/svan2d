@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `frame_fn` on an element with keystates: the function gets the state the keystates give at each time and adds what has to be computed. The element exists where its keystates do
+
+### Changed
+- An element with keystates and a `frame_fn` with a `base_state` raises a `ValueError`; the keystates were ignored
+
 ## [0.8.0-alpha] - 2026-12-24
 
 ### Added

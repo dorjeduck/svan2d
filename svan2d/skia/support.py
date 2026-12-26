@@ -21,6 +21,7 @@ from svan2d.skia.clipping import clip_states_of, mask_states_of
 from svan2d.skia.filters import supports_filter
 from svan2d.skia.gradients import supports_gradient
 from svan2d.velement.builder import KeystateBuilder
+from svan2d.velement.timeline import KeystateTimeline
 from svan2d.velement.velement import VElement
 from svan2d.velement.velement_group import VElementGroup
 from svan2d.vscene.base_vscene import BaseVScene
@@ -191,24 +192,31 @@ def _check_clips_and_masks(clips, masks, add) -> None:
 
 def _element_states(element):
     """Yield the declared states of a VElement (frame-independent where possible)."""
-    keystates = (
-        element._timeline.keystates if isinstance(element, KeystateBuilder) else ()
-    )
-    if keystates:
+    ask, times = element.get_frame, {i / 10 for i in range(11)}
+    timeline = element._timeline if isinstance(element, KeystateBuilder) else None
+    keystates = timeline.keystates if timeline is not None else ()
+    if isinstance(timeline, KeystateTimeline):
         for ks in keystates:
             yield ks.state
             if ks.outgoing_state is not None:
                 yield ks.outgoing_state
         return
-    # frame_fn elements have no static keystates — sample across the timeline.
-    for i in range(11):
-        sampled = _safe_frame(element, i / 10)
+    # What a frame_fn makes of a state is declared nowhere — sample across the
+    # timeline, or across the part of it that the keystates beneath it cover.
+    if timeline is not None and keystates:
+        ask = timeline.state_at
+        first, last = keystates[0].time, keystates[-1].time
+        assert first is not None and last is not None
+        times = {first + (last - first) * t for t in times}
+        times |= {ks.time for ks in keystates if ks.time is not None}
+    for t in sorted(times):
+        sampled = _safe_state(ask, t)
         if sampled is not None:
             yield sampled
 
 
-def _safe_frame(element, t: float):
+def _safe_state(ask, t: float):
     try:
-        return element.get_frame(t)
+        return ask(t)
     except Exception:
         return None

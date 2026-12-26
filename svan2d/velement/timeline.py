@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Callable, Sequence
 
 from svan2d.transition.easing_resolver import EasingResolver
@@ -78,21 +79,37 @@ class KeystateTimeline(Timeline):
 
 
 class FrameFnTimeline(Timeline):
-    """Asks a function for every state, without keystates or interpolation."""
+    """Asks a function for every state.
+
+    The function is given the state `beneath` has at the time, where there are
+    keystates beneath it, and `base_state` where there are none.
+    """
 
     def __init__(
-        self, frame_fn: Callable[[Any, float], State | None], base_state: Any = None
+        self,
+        frame_fn: Callable[[Any, float], State | None],
+        base_state: Any = None,
+        beneath: KeystateTimeline | None = None,
     ) -> None:
         self._frame_fn = frame_fn
         self._base_state = base_state
+        self._beneath = beneath
 
     @property
     def keystates(self) -> Sequence[KeyState]:
-        return ()
+        return () if self._beneath is None else self._beneath.keystates
 
     @property
     def is_animatable(self) -> bool:
         return True
 
     def _work_out(self, t: float) -> State | None:
-        return self._frame_fn(self._base_state, t)
+        if self._beneath is None:
+            return self._frame_fn(self._base_state, t)
+        state = self._beneath.state_at(t)
+        if state is None:
+            return None
+        # The keystates have come to rest, but the function may go on.
+        if state.is_final:
+            state = replace(state, is_final=False)
+        return self._frame_fn(state, t)

@@ -196,6 +196,13 @@ class KeystateBuilder:
     def _compile(self) -> Timeline:
         return self._builder.compile()
 
+    @property
+    def last_keystate(self) -> KeyState | None:
+        """The last keystate as it was given: its time is None if that was left
+        open. None if there is no keystate."""
+        keystates = self._builder.keystates
+        return self._builder._to_keystate(keystates[-1]) if keystates else None
+
     def _replace(self: T, **changes: Any) -> T:
         """A copy with the given attributes changed, and no timeline yet."""
         new = copy.copy(self)

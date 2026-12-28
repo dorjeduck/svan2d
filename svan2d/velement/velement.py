@@ -196,6 +196,11 @@ class VElement(BaseVElement, KeystateBuilder):
         """Check if this element can be animated."""
         return self._timeline.is_animatable
 
+    @property
+    def has_own_clock(self) -> bool:
+        """Whether an element_easing remaps the time of its scene or group."""
+        return self._element_easing is not None
+
     # =========================================================================
     # Internal helpers
     # =========================================================================

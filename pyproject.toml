@@ -41,11 +41,17 @@ dev = [
     "skia-python",
     "resvg-py",
     "numpy",
+    "pymunk>=7.4.0",
 ]
 
 # Font-to-vertex conversion
 font = [
     "fonttools>=4.40.0",
+]
+
+# Physics simulations
+physics = [
+    "pymunk>=7.4.0",
 ]
 
 # All optional dependencies
@@ -54,6 +60,7 @@ all = [
     "svan2d[devserver]",
     "svan2d[dev]",
     "svan2d[font]",
+    "svan2d[physics]",
 ]
 
 [project.scripts]

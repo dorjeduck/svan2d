@@ -1,4 +1,4 @@
-"""Advance widths for text that has to be positioned before it is rendered.
+"""Advance widths and boxes for text that has to be placed before it is rendered.
 
 Anything that types itself in character by character cannot be centre-anchored:
 a centred string grows outward from its own middle and slides sideways as it
@@ -18,6 +18,7 @@ import subprocess
 from functools import lru_cache
 from pathlib import Path
 
+from fontTools.pens.boundsPen import BoundsPen
 from fontTools.ttLib import TTFont
 
 from svan2d.core.em import Em, letter_spacing_px
@@ -57,13 +58,30 @@ def _font_file(font_family: str, font_weight: str) -> Path:
 
 
 @lru_cache(maxsize=None)
+def _font(font_family: str, font_weight: str) -> TTFont:
+    return TTFont(_font_file(font_family, font_weight), fontNumber=0)
+
+
+@lru_cache(maxsize=None)
 def _advances(font_family: str, font_weight: str) -> tuple[dict[int, int], int, int]:
-    font = TTFont(_font_file(font_family, font_weight), fontNumber=0)
+    font = _font(font_family, font_weight)
     cmap = font.getBestCmap()
     hmtx = font["hmtx"]
     widths = {ch: hmtx[cmap[ch]][0] for ch in cmap if cmap[ch] in hmtx.metrics}
     fallback = hmtx[".notdef"][0] if ".notdef" in hmtx.metrics else 0
     return widths, font["head"].unitsPerEm, fallback
+
+
+@lru_cache(maxsize=None)
+def _ink(
+    font_family: str, font_weight: str, char: str
+) -> tuple[float, float, float, float] | None:
+    """What a character covers in font units, y up; None if it is blank."""
+    font = _font(font_family, font_weight)
+    glyphs = font.getGlyphSet()
+    pen = BoundsPen(glyphs)
+    glyphs[font.getBestCmap().get(ord(char), ".notdef")].draw(pen)
+    return pen.bounds
 
 
 def text_width(
@@ -85,3 +103,44 @@ def text_width(
     return units / upm * font_size + letter_spacing_px(
         letter_spacing, font_size
     ) * len(text)
+
+
+def text_box(
+    text: str,
+    font_family: str,
+    font_size: float,
+    letter_spacing: float | Em = 0.0,
+    font_weight: str = "normal",
+    text_anchor: str = "middle",
+    dominant_baseline: str = "central",
+) -> tuple[float, float, float, float] | None:
+    """The box around the letters of a line of text, as TextState draws it.
+
+    Returns:
+        (left, top, right, bottom) in pixels from where the text is anchored, y down;
+        None if there is nothing to see
+    """
+    widths, upm, fallback = _advances(font_family, font_weight)
+    scale = font_size / upm
+    spacing = letter_spacing_px(letter_spacing, font_size)
+    x = 0.0
+    boxes = []
+    for char in text:
+        ink = _ink(font_family, font_weight, char)
+        if ink is not None:
+            left, bottom, right, top = (edge * scale for edge in ink)
+            boxes.append((x + left, -top, x + right, -bottom))
+        x += widths.get(ord(char), fallback) * scale + spacing
+    if not boxes:
+        return None
+
+    dx = {"middle": -x / 2, "end": -x}.get(text_anchor, 0.0)
+    lines = _font(font_family, font_weight)["hhea"]
+    if dominant_baseline in ("central", "middle"):
+        dy = (lines.ascent + lines.descent) / 2 * scale
+    elif dominant_baseline == "hanging":
+        dy = lines.ascent * scale
+    else:
+        dy = 0.0
+    lefts, tops, rights, bottoms = zip(*boxes)
+    return min(lefts) + dx, min(tops) + dy, max(rights) + dx, max(bottoms) + dy

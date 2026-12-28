@@ -71,6 +71,11 @@ class BaseVElement(ABC):
         """Get the interpolated state at a specific time."""
         pass
 
+    @property
+    def has_own_clock(self) -> bool:
+        """Whether an easing of its own remaps the time of its scene or group."""
+        return False
+
     def _local_time(self, t: float) -> float:
         """The time this element is evaluated at when its scene or group is at `t`."""
         return t

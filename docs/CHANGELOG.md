@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - `frame_fn` on an element with keystates: the function gets the state the keystates give at each time and adds what has to be computed. The element exists where its keystates do
+- Physics, `svan2d.physics`: a `World` simulates how elements fall, bounce and push each other between two of their keystates, and records it before rendering. Needs `pymunk`: `pip install "svan2d[physics]"`. See `docs/PHYSICS.md`
+- `text_box` in `svan2d.font`: the box around the letters of a line of text
+- `last_keystate` and `has_own_clock` on elements and groups: their last keystate, and whether they have an easing of their own
 
 ### Changed
 - An element with keystates and a `frame_fn` with a `base_state` raises a `ValueError`; the keystates were ignored

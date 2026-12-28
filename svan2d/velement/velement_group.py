@@ -275,6 +275,11 @@ class VElementGroup(BaseVElement, KeystateBuilder):
         """Check if this group can be animated."""
         return self._timeline.is_animatable
 
+    @property
+    def has_own_clock(self) -> bool:
+        """Whether a group_easing remaps the time of its scene or group."""
+        return self.group_easing is not None
+
     def _render_group_state(
         self, state: VElementGroupState, t: float, drawing: dw.Drawing | None = None
     ) -> dw.Group | None:

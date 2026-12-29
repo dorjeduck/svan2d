@@ -16,18 +16,21 @@ from __future__ import annotations
 import skia
 
 from svan2d.primitive.effect.filter import Filter
+from svan2d.primitive.effect.filter.drop_shadow import DropShadowFilter
 from svan2d.primitive.effect.filter.glow import GlowFilter
 
 
 def supports_filter(filter_: Filter) -> bool:
     """Whether `image_filter` can turn this filter into a Skia image filter."""
-    return isinstance(filter_, GlowFilter)
+    return isinstance(filter_, (GlowFilter, DropShadowFilter))
 
 
 def image_filter(filter_: Filter) -> skia.ImageFilter:
     """The Skia image filter drawing what `filter_` draws in SVG."""
     if isinstance(filter_, GlowFilter):
         return _glow(filter_)
+    if isinstance(filter_, DropShadowFilter):
+        return _drop_shadow(filter_)
     raise TypeError(f"no Skia version of {type(filter_).__name__}")
 
 
@@ -55,6 +58,21 @@ def _glow(glow: GlowFilter) -> skia.ImageFilter:
         blur,
     )
     return skia.ImageFilters.Merge([colorize, None])
+
+
+def _drop_shadow(shadow: DropShadowFilter) -> skia.ImageFilter:
+    """feDropShadow: the shadow under the source. Its colour is a CSS colour,
+    not a value inside the filter's colour space, so it is used as it is."""
+    r, g, b = (
+        (shadow.color.r, shadow.color.g, shadow.color.b) if shadow.color else (0, 0, 0)
+    )
+    return skia.ImageFilters.DropShadow(
+        shadow.dx,
+        shadow.dy,
+        shadow.std_deviation,
+        shadow.std_deviation,
+        skia.ColorSetARGB(int(round(255 * shadow.opacity)), r, g, b),
+    )
 
 
 def _linear_to_srgb(c: float) -> float:

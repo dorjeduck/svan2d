@@ -658,6 +658,42 @@ def test_glow_under_element_opacity_matches_resvg(tmp_path):
     assert_matches_resvg(scene, tmp_path)
 
 
+def _shadowed_circle(**kwargs) -> VElement:
+    from svan2d.primitive.effect.filter.drop_shadow import DropShadowFilter
+
+    return VElement(state=CircleState(
+        radius=20, fill_color=Color("#ffe080"),
+        filter=DropShadowFilter(dx=9, dy=14, std_deviation=5,
+                                color=Color("#8040c0"), opacity=0.7,
+                                x="-300%", y="-300%", width="700%", height="700%"),
+        **kwargs,
+    ))
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("size", [1, 2])
+def test_drop_shadow_matches_resvg(tmp_path, size):
+    # At twice the scene's size the shadow must lie and spread twice as far.
+    scene = _scene().add_element(_shadowed_circle())
+    assert_matches_resvg(scene, tmp_path, w=W * size, h=H * size)
+
+
+def test_drop_shadow_turns_with_its_element(tmp_path):
+    # As in a browser. resvg leaves the shadow where it lies unturned, so it is
+    # no measure here.
+    from svan2d.primitive.effect.filter.drop_shadow import DropShadowFilter
+
+    blue = DropShadowFilter(dx=50, dy=0, std_deviation=1, color=Color("#0000ff"))
+    circle = CircleState(
+        radius=20, fill_color=Color("#ffe080"), rotation=90, filter=blue
+    )
+    scene = _scene().add_element(VElement(state=circle))
+    pixels = _png(SkiaSvgConverter(), scene, tmp_path, "skia.png", 0.0, W, H)
+    right_of_it, above_it = pixels[100, 150, :3], pixels[50, 100, :3]
+    assert tuple(above_it) == (0, 0, 255)
+    assert tuple(right_of_it) == (0x10, 0x20, 0x30)
+
+
 def test_check_scene_reports_glow_on_group():
     from svan2d.primitive.effect.filter.glow import GlowFilter
 
